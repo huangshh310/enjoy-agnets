@@ -18,19 +18,19 @@ export function sessionScopedPaths(result: SessionChangesResult | null | undefin
   return result.paths
 }
 
-export function useSessionChanges(): SessionChangesResult | null {
+export function useSessionChanges(enabled = true): SessionChangesResult | null {
   const sessionId = useChatStore((state) => state.sessionId)
   const changesLoadedAt = useChatStore((state) => state.changesLoadedAt)
   const running = useChatStore((state) => state.running)
   const query = useQuery({
     queryKey: ["session-changes", sessionId, changesLoadedAt, running],
-    enabled: hasIde() && Boolean(sessionId),
+    enabled: enabled && hasIde() && Boolean(sessionId),
     queryFn: async () => {
       const parsed = SessionChangesResult.safeParse(await getIde().session.changes({ sessionId }))
       return parsed.success ? parsed.data : null
     }
   })
-  if (!sessionId) return null
+  if (!enabled || !sessionId) return null
   return query.data ?? null
 }
 

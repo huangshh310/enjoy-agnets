@@ -65,3 +65,9 @@ test("branch 合并上游文件与工作区", () => {
   assert.equal(next.length, 2)
   assert.equal(next.find((f) => f.path === "a.ts")?.additions, 3)
 })
+
+test("session never filters or exposes the workspace's current patch", () => {
+  const working = [row("shared.ts"), row("manual.ts", { status: "untracked" })]
+  assert.deepEqual(filterChangesByScope(working, "session", ["shared.ts"], working), [])
+  assert.deepEqual(filterChangesByScope(working, "uncommitted", ["shared.ts"], []), working)
+})

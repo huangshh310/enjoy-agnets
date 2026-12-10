@@ -27,17 +27,18 @@ export function useReviewViewModel(props: ReviewViewProps) {
     useReviewOptions()
   const { palette, setPalette } = useDiffPalette()
   const inGit = gitRepo === true
+  const workspaceReview = active && scope !== "session"
   const git = useWorkspaceGit(props.workspaceId, {
-    enabled: active && inGit,
+    enabled: workspaceReview && inGit,
     includeBranchFiles: active && inGit && scope === "branch"
   })
   const checkpoints = useWorkspaceCheckpoints(props.workspaceId, {
-    enabled: active && inGit && scope === "checkpoints"
+    enabled: workspaceReview && inGit && scope === "checkpoints"
   })
   const commitDockRef = useRef<ReviewCommitDockHandle>(null)
-  const turnPaths = useLastTurnPaths(active)
+  const turnPaths = useLastTurnPaths(workspaceReview)
   // luna P2：本轮没写盘时「本轮」口径回落到会话口径（会话自基线改过的文件），不是整仓未提交。
-  const sessionPaths = sessionScopedPaths(useSessionChanges())
+  const sessionPaths = sessionScopedPaths(useSessionChanges(workspaceReview))
   const lastTurnPaths = useMemo(
     () => reviewTurnPaths(turnPaths, sessionPaths),
     [turnPaths, sessionPaths]
@@ -48,7 +49,7 @@ export function useReviewViewModel(props: ReviewViewProps) {
     [props.changes, scope, lastTurnPaths, git.branchFiles]
   )
   useReviewHotkeys({
-    enabled: active,
+    enabled: workspaceReview,
     changes: scoped,
     selectedFilePath: props.selectedFilePath,
     onSelectFile: props.onSelectFile

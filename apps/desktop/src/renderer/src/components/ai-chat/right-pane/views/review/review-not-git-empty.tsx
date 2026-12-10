@@ -11,7 +11,7 @@ import { useChatStore } from "@renderer/stores/chat-store"
 import { useSourceFileReveal } from "../../../thread/sources/source-file-reveal"
 import { pathsFromLastTurn } from "./last-turn-paths"
 
-export function ReviewNotGitEmpty() {
+export function ReviewNotGitEmpty({ onReviewSession }: { onReviewSession?: () => void } = {}) {
   const t = useT()
   const messages = useChatStore((state) => state.messages)
   const ledger = useMemo(() => pathsFromLastTurn(messages), [messages])
@@ -19,6 +19,15 @@ export function ReviewNotGitEmpty() {
     <div data-testid="review-not-git-empty" className="flex flex-col gap-2 p-5">
       <p className="text-body-medium font-medium text-text-secondary">{t("chat.reviewNotGit")}</p>
       <p className="text-caption-1-medium text-text-tertiary">{t("chat.reviewNotGitHint")}</p>
+      {onReviewSession ? (
+        <button
+          type="button"
+          onClick={onReviewSession}
+          className="focus-ring w-fit cursor-pointer rounded-md px-2 py-1 text-caption-1-medium text-text-primary hover:bg-background-secondary-hover"
+        >
+          {t("chat.reviewScopeSession")}
+        </button>
+      ) : null}
       {ledger.length > 0 ? (
         <ul className="flex flex-col gap-1 text-caption-1-medium text-text-secondary">
           {ledger.map((path) => (
