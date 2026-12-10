@@ -32,7 +32,7 @@ const SEEDED: SessionContextChip = {
   enabled: true
 }
 
-const OLD_DRAFT = "待替换的旧草稿"
+const OLD_DRAFT = "需要保留的旧草稿"
 const INSERTED = "召回验证插入句 unique-library-text"
 
 function resetFixtureState() {
@@ -76,8 +76,7 @@ test("已有知识 Chip 时插入收藏只改正文、身份与内容深比较�
 
   const result = insertPromptLibraryText(INSERTED)
 
-  assert.equal(useChatStore.getState().composer, INSERTED)
-  assert.notEqual(useChatStore.getState().composer, OLD_DRAFT)
+  assert.equal(useChatStore.getState().composer, `${OLD_DRAFT}\n\n${INSERTED}`)
 
   const afterChips = listSessionContextChips()
   assert.equal(afterChips.length, 1)
@@ -93,6 +92,36 @@ test("已有知识 Chip 时插入收藏只改正文、身份与内容深比较�
   assert.equal(useChatStore.getState().running, runningBefore)
   assert.equal(useChatStore.getState().pendingApproval, pendingApprovalBefore)
   assert.equal(result.running, Boolean(runningBefore))
+})
+
+test("运行中且无正文时直接预填，不产生空白前缀或停止本轮", () => {
+  useChatStore.setState({ running: true })
+  useChatStore.getState().setComposer("  \n")
+  assert.deepEqual(insertPromptLibraryText(INSERTED), { running: true })
+  assert.equal(useChatStore.getState().composer, INSERTED)
+  assert.equal(useChatStore.getState().running, true)
+})
+
+test("追加优先保留输入框的最新内容，并避免多加空行", (t) => {
+  useChatStore.getState().setComposer("尚未同步的旧快照")
+  const input = { value: "用户刚刚输入的正文\n" }
+  const original = Object.getOwnPropertyDescriptor(globalThis, "document")
+  Object.defineProperty(globalThis, "document", {
+    configurable: true,
+    value: {
+      activeElement: null,
+      querySelector: () => input
+    }
+  })
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, "document", original)
+    else Reflect.deleteProperty(globalThis, "document")
+  })
+
+  insertPromptLibraryText(INSERTED)
+
+  assert.equal(useChatStore.getState().composer, `用户刚刚输入的正文\n\n${INSERTED}`)
+  assert.equal(input.value, useChatStore.getState().composer)
 })
 
 test("insert-prompt-library.ts 源码不含发送或审批写口（互补不变式）", () => {
