@@ -91,16 +91,21 @@ test("P2 E8 提示收藏 soft · 4 屏自门", async () => {
     // 点最近行星标（若有会话句）或已有星标行插入
     const insertBtn = window.getByTestId("prompt-library-insert").first()
     await expect(insertBtn).toBeVisible()
-    // 先清草稿再插入可感
+    // 有草稿时点已收藏的提示，应追加而不是覆盖。
     await window.keyboard.press("Escape")
     await window.waitForTimeout(300)
-    await window.getByTestId("composer-input").fill("")
+    const composer = window.getByTestId("composer-input")
+    const oldDraft = "这里是我刚写的草稿。"
+    const savedPrompt = "请先列风险，再给最小改动建议。"
+    await composer.fill(oldDraft)
     await window.getByTestId("prompt-library-button").click()
     await expect(window.getByTestId("prompt-library-popover")).toBeVisible({ timeout: 8_000 })
-    await window.getByTestId("prompt-library-insert").first().click()
-    await window.waitForTimeout(400)
-    const draft = await window.getByTestId("composer-input").inputValue()
-    expect(draft.length).toBeGreaterThan(0)
+    await window
+      .getByTestId("prompt-library-starred")
+      .getByRole("button", { name: savedPrompt, exact: true })
+      .click()
+    await expect(composer).toHaveValue(`${oldDraft}\n\n${savedPrompt}`)
+    const draft = await composer.inputValue()
     expect(draft).not.toMatch(/已批准|Always-allow/)
     // toast 可选
     const toast = window.locator('[data-testid="prompt-library-inserted-toast"], [data-sonner-toast]')
