@@ -34,6 +34,7 @@ export function ProjectPopover({
   workspace,
   sessionCount = 0,
   isActive = false,
+  alwaysVisible = false,
   children
 }: {
   workspace: Pick<
@@ -42,6 +43,7 @@ export function ProjectPopover({
   >
   sessionCount?: number
   isActive?: boolean
+  alwaysVisible?: boolean
   children?: React.ReactNode
 }) {
   const [open, setOpen] = useState(false)
@@ -84,7 +86,10 @@ export function ProjectPopover({
               e.stopPropagation()
               setOpen(true)
             }}
-            className="flex size-6 shrink-0 items-center justify-center rounded-md text-text-tertiary opacity-0 group-hover:opacity-100 hover:bg-background-tertiary-default hover:text-text-primary transition-all cursor-pointer"
+            className={cx(
+              "flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-background-tertiary-default hover:text-text-primary",
+              !alwaysVisible && "opacity-0 pointer-coarse:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 data-[state=open]:opacity-100"
+            )}
           >
             <RiMoreFill className="size-4" />
           </button>
