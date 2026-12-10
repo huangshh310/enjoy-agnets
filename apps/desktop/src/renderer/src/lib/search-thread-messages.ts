@@ -9,8 +9,11 @@ import { hasThreadVirtuaScroller, scrollThreadVirtuaToMessage } from "./thread-v
 export type ThreadMessageHit = {
   id: string
   role: "user" | "assistant"
-  preview: string
+  preview: { leading: string; match: string; trailing: string }
 }
+
+const PREVIEW_LENGTH = 96
+const PREVIEW_LEADING_CONTEXT = 16
 
 const FIND_ACTIVE_RING = ["ring-2", "ring-accent-500"] as const
 const FIND_ACTIVE_MS = 400
@@ -78,21 +81,42 @@ export function searchThreadMessages(
   query: string,
   limit = 8
 ): ThreadMessageHit[] {
-  const needle = query.trim().toLowerCase()
+  const needle = query.trim().replace(/\s+/g, " ")
   if (needle.length < 2) return []
+  const pattern = new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "iu")
   const hits: ThreadMessageHit[] = []
   for (let index = messages.length - 1; index >= 0 && hits.length < limit; index -= 1) {
     const message = messages[index]
     if (message?.role !== "user" && message?.role !== "assistant") continue
     const text = message.content.replace(/\s+/g, " ").trim()
-    if (!text.toLowerCase().includes(needle)) continue
+    const match = pattern.exec(text)
+    if (!match) continue
     hits.push({
       id: message.id,
       role: message.role,
-      preview: text.slice(0, 96)
+      preview: previewThreadMatch(text, match.index, match[0].length)
     })
   }
   return hits
+}
+
+/** 优先预览命中处，截断边界不切开代理对（例如 emoji）。 */
+function previewThreadMatch(text: string, index: number, length: number): ThreadMessageHit["preview"] {
+  let start = text.length <= PREVIEW_LENGTH ? 0 : Math.max(0, index - PREVIEW_LEADING_CONTEXT)
+  if (startsInsideSurrogatePair(text, start)) start += 1
+  let end = Math.min(text.length, start + PREVIEW_LENGTH)
+  if (startsInsideSurrogatePair(text, end)) end -= 1
+  const matchEnd = Math.min(index + length, end)
+  return {
+    leading: (start > 0 ? "…" : "") + text.slice(start, index),
+    match: text.slice(index, matchEnd),
+    trailing: text.slice(matchEnd, end) + (end < text.length ? "…" : "")
+  }
+}
+
+function startsInsideSurrogatePair(text: string, index: number): boolean {
+  const char = text.charCodeAt(index)
+  return char >= 0xdc00 && char <= 0xdfff
 }
 
 export function revealThreadMessage(messageId: string) {

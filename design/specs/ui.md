@@ -232,6 +232,7 @@ Composer 旁的「提示收藏」点选后插入当前草稿：输入框已有�
 - 空会话把 `workspace.changes` 当本轮改动并默认展开，会把 Composer 顶出屏幕。`describeReviewFiles` 区分 `fromLastTurn`；非本轮只出折叠 pill。`pathsFromTools` / `pathsFromLastTurn` 只认写类 **`output-available`**：拒绝 / 从未发出 / 中断 / 失败 / 带未执行码都不算，也不进待验收。磁盘上已有同名文件也不算本轮（`fromLastTurn=false`）。**禁止**把 `workspace.changes` 整表回落进打回/通过横幅或本轮改动条。`write_file` 带 path 必须用 `run.tools` 的 path 出「1 个文件已改 · e2e-stub.txt」；与 git 表求交为空时回落 path（父仓子目录 + 未跟踪目录）；git 仓里文件已提交/还原、不再 dirty 时文案加「本轮写过」，不要读成「当前未提交」。占位句先认落库 / `run.tools` 种类：写盘 `sessionReviewFilesPlaceholder`，命令 `sessionReviewCommandPlaceholder`，中断（`restart_abandoned` 在 `result.code` 或 errorText，或回挂家族 notice）`sessionReviewMaybeChanged`；重启后认不出才 `sessionReviewUnknownPlaceholder`（「这一轮可能改了文件，请到「审查」里核对。」），禁止默认「运行了命令」。封口后 `errorText` 常被清掉，只看 errorText 会误走「这一轮改了文件」。写盘后停/出错横幅：「中途停下，已改 N 个文件，请验收」（待验收 + 出错/已停止可以同时在）。用户 Stop 是中性「已停止」，立刻列 path。等审批时计时器停，改显示「等你确认」。审查栏仍可看完整 git。本轮工具全未执行：不进待验收、不弹 Attention「已完成」。
 - 相邻两条相同用户句：`persistUserTurn` 8 秒内同文跳过；hydrate `dedupeConsecutiveUserTurns` 再收一道。
 - ⌘L 缺 `command.knowledge` 会露出 key 路径。中英 catalog 必须同键（`locale.test.ts`）。
+- ⌘L「本会话消息」搜完整正文，至少两个字符，最多八条。预览围绕命中位置并标出关键词；不要用截短预览再次过滤，消息行按 ID 区分，点选跳到原消息。
 - 供应商 `keyHint` 不要拼后四位（`••••ZhTM`）。列表只说「密钥已保存」。
 - 禁止在 Inspector 里用 `useLayoutEffect` 调 `panel.expand` / `collapse`：子组件 layout effect 早于 Group 注册，会抛 `Group enjoy-agents-chat-split not found`，整页进错误边界。必须 `useEffect`（paint 之后 Group 已在）。
 - Stage 卡片高度塌成内容高、底下露出 Mist：Outlet 外层是 `absolute inset-0`（不是 flex），子级写 `flex-1` 无效。必须 `h-full` 传到 `SecondaryPageMain`，Inbox / MCP / Settings 与 Chat 同一底边。
