@@ -747,7 +747,7 @@ export const enChat = {
   newChatPlus: "+ New",
   archiveSession: "Archive session",
   workbenchPinnedProject: "Pinned project",
-  workbenchOpenTabHint: "⌘/Ctrl + click to open in a tab",
+  workbenchOpenTabHint: "{mod} + click to open in a tab",
   workbenchFlagged: "Flagged",
   workbenchSessionChanges: "Uncommitted changes",
   workbenchWaiting: "Waiting for you",

@@ -742,7 +742,7 @@ export const zhChat = {
   newChatPlus: "+ 新建",
   archiveSession: "归档会话",
   workbenchPinnedProject: "已置顶项目",
-  workbenchOpenTabHint: "按住 ⌘/Ctrl 点击，在标签页打开",
+  workbenchOpenTabHint: "按住 {mod} 点击，在标签页打开",
   workbenchFlagged: "已加星标",
   workbenchSessionChanges: "未提交改动",
   workbenchWaiting: "等待你确认",

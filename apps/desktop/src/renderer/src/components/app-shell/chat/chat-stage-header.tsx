@@ -48,7 +48,7 @@ export function ChatStageHeader({
   const stopPhase = useStopPhase(sessionId)
   const title = displaySessionTitle(sessionTitle, t("chat.newAgent"))
   return (
-    <header className="@container/header flex h-11 shrink-0 items-center gap-1.5 border-b border-separator-border/60 px-3">
+    <header className="@container/header flex h-12 shrink-0 items-center gap-1.5 border-b border-separator-border/60 px-3">
       <RiFolder6Line className="size-4 shrink-0 text-text-secondary" aria-hidden />
       <Breadcrumb
         data-testid="chat-breadcrumb"

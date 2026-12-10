@@ -10,6 +10,7 @@ import { SessionRowMenu } from "./session-row-menu"
 import { getWorkflowStatusMeta } from "./session-workflow"
 import { WorkflowStatusGlyph } from "./workflow-status-glyph"
 import { useT } from "@renderer/i18n"
+import { isApplePlatform } from "@renderer/components/settings/keybindings/keybinding-format"
 import { displaySessionTitle } from "@renderer/lib/session-title"
 import type { SidebarSessionRowProps } from "./sidebar-session-row.types"
 import { useSessionActivity } from "./use-session-activity"
@@ -45,18 +46,21 @@ export function SidebarSessionRow({
       className={cx(
         "group/session relative flex h-7 w-full min-w-0 items-center rounded-md",
         active
-          ? "bg-accent-500/10 text-text-primary"
+          ? "bg-background-secondary-hover text-text-primary"
           : "text-text-secondary hover:bg-background-secondary-hover hover:text-text-primary",
         className
       )}
     >
+      {active ? (
+        <span aria-hidden className="pointer-events-none absolute inset-y-1.5 left-0 z-20 w-0.5 rounded-full bg-accent-500" />
+      ) : null}
       <button
         type="button"
         onClick={onSelect}
-        title={`${label} · ${t("chat.workbenchOpenTabHint")}`}
+        title={`${label} · ${t("chat.workbenchOpenTabHint", { mod: isApplePlatform() ? "⌘" : "Ctrl" })}`}
         aria-current={active ? "true" : undefined}
         className={cx(
-          "flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 overflow-hidden rounded-md px-1.5 py-0.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-500",
+          "relative flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 overflow-hidden rounded-md px-1.5 py-0.5 text-left focus-ring focus-visible:z-10 focus-visible:ring-inset focus-visible:ring-offset-0",
           // 菜单钮叠在时间位置上，不占位；悬停/聚焦时右侧让出菜单钮的宽度（luna z151-2）。
           "group-hover/session:pr-7 group-focus-within/session:pr-7 group-has-[[data-state=open]]/session:pr-7"
         )}

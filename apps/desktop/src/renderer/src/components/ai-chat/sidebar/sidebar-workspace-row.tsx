@@ -112,7 +112,7 @@ function FolderHeader({
         aria-expanded={isExpanded}
         aria-current={isActive ? "true" : undefined}
         onClick={onFolderClick}
-        className="flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-lg pl-1.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-500"
+        className="relative flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-lg pl-1.5 text-left focus-ring focus-visible:z-10 focus-visible:ring-inset focus-visible:ring-offset-0"
         title={remoteTitle(workspace)}
       >
         <RiArrowRightSLine

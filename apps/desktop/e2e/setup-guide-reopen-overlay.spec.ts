@@ -8,7 +8,7 @@
  */
 import { existsSync } from "node:fs"
 import { expect, test, type Page } from "@playwright/test"
-import { canLaunchElectron, launchEnjoy, MAIN_ENTRY, openConnectModelStep } from "./base-p0-1-launch"
+import { canLaunchElectron, launchEnjoy, MAIN_ENTRY, openConnectModelStep, skipGuideIfOpen } from "./base-p0-1-launch"
 
 const RETURN_GUIDE = "返回入门向导"
 
@@ -66,6 +66,27 @@ test("向导关上后在退场动画里马上恢复：遮罩始终在内容下�
       }
     }
     expect(bad, bad.join("\n")).toEqual([])
+  } finally {
+    await app.close()
+  }
+})
+
+test("项目栏新建入口可用键盘打开，不依赖 pointerdown", async () => {
+  test.setTimeout(100_000)
+  const blocked = canLaunchElectron()
+  test.skip(Boolean(blocked), blocked ?? "")
+  if (process.env.CI) expect(existsSync(MAIN_ENTRY), "CI 缺 out/main/index.js").toBe(true)
+  test.skip(!existsSync(MAIN_ENTRY), "out/main/index.js missing; run desktop build first")
+  const { app, window } = await launchEnjoy({ ENJOY_E2E_STUB: "1", ENJOY_E2E_CHAT_READY: "none" })
+  try {
+    await expect(window.getByRole("heading", { name: "欢迎使用 Enjoy Agents" })).toBeVisible({ timeout: 20_000 })
+    await skipGuideIfOpen(window)
+    const trigger = window.getByTestId("create-project-trigger")
+    await expect(trigger).toBeVisible()
+    await trigger.focus()
+    await expect(trigger).toBeFocused()
+    await window.keyboard.press("Enter")
+    await expect(window.getByTestId("create-project-dialog")).toBeVisible()
   } finally {
     await app.close()
   }
