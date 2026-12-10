@@ -56,3 +56,26 @@ export function formatArchivedAt(timestamp: number, locale: string): string {
     minute: "2-digit"
   }).format(timestamp)
 }
+
+type ArchiveListStatus = "loading" | "error" | "empty" | "no-match" | "ready"
+
+/** 只有读成功后才能区分库里没有会话和筛选没有命中。 */
+export function archiveListStatus({
+  available,
+  hasData,
+  failed,
+  total,
+  matches
+}: {
+  available: boolean
+  hasData: boolean
+  failed: boolean
+  total: number
+  matches: number
+}): ArchiveListStatus {
+  if (!available || (failed && (!hasData || total === 0))) return "error"
+  if (!hasData) return "loading"
+  if (total === 0) return "empty"
+  if (matches === 0) return "no-match"
+  return "ready"
+}

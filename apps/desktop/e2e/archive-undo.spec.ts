@@ -79,6 +79,37 @@ test("归档当前会话改选相邻项，toast 满 2s 仍在，撤销后重选"
   }
 })
 
+test("归档设置：无匹配可清空，全部删除确认始终显示全库数量", async () => {
+  const app = await launchStub()
+  if (!app) return
+  try {
+    const window = await readyWindow(app)
+    await archiveRow(window, sessionRow(window, "Seed session 28"))
+    await archiveRow(window, sessionRow(window, "Seed session 29"))
+    await window.evaluate(() => { window.location.hash = "#/settings/archived" })
+    await expect(window.getByText("显示 2 条，共 2 条")).toBeVisible()
+
+    const search = window.getByRole("searchbox", { name: "搜索已归档聊天" })
+    await search.fill("no-matching-archived-test-title")
+    await expect(window.getByText("没有匹配的归档聊天")).toBeVisible()
+    await window.getByRole("button", { name: "清除筛选" }).click()
+    await expect(search).toBeFocused()
+    await search.fill("Seed session 28")
+    await expect(window.getByText("显示 1 条，共 2 条")).toBeVisible()
+
+    const deleteAll = window.getByTestId("delete-all-archived")
+    await deleteAll.click()
+    const confirm = window.getByRole("dialog", { name: "删除全部归档" })
+    await expect(confirm).toContainText("所有项目的 2 条")
+    await expect(confirm).toContainText("包括筛选未显示")
+    await confirm.getByRole("button", { name: "取消" }).click()
+    await expect(deleteAll).toBeFocused()
+    await expect(window.getByText("显示 1 条，共 2 条")).toBeVisible()
+  } finally {
+    await closeApp(app)
+  }
+})
+
 async function launchStub(): Promise<ElectronApplication | null> {
   test.setTimeout(120_000)
   test.skip(!existsSync(mainEntry), "out/main/index.js missing; run desktop build first")

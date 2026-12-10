@@ -24,18 +24,26 @@ export function QuickSearchMessages({
       {hits.map((hit) => (
         <CommandItem
           key={hit.id}
-          value={`message ${hit.preview}`}
+          value={`thread-message:${hit.id}`}
+          // 正文已完整匹配；用当前词让 cmdk 保留该行，不拿短预览再过滤。
+          keywords={[query]}
           onSelect={() => {
             onPick()
             requestAnimationFrame(() => revealThreadMessage(hit.id))
           }}
         >
           {hit.role === "user" ? (
-            <RiUserLine className="size-4 text-accent-500" />
+            <RiUserLine className="size-4 text-accent-500" aria-hidden />
           ) : (
-            <RiChat1Line className="size-4 text-text-secondary" />
+            <RiChat1Line className="size-4 text-text-secondary" aria-hidden />
           )}
-          <span className="truncate">{hit.preview}</span>
+          <span className="line-clamp-2 min-w-0 flex-1 break-all text-body-regular">
+            {hit.preview.leading}
+            <mark className="rounded-sm bg-accent-500/15 font-medium text-text-primary">
+              {hit.preview.match}
+            </mark>
+            {hit.preview.trailing}
+          </span>
         </CommandItem>
       ))}
     </CommandGroup>
