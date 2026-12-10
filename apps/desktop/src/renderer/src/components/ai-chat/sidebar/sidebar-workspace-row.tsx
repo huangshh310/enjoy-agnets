@@ -2,7 +2,7 @@ import { useSessionChangesSummary } from "@renderer/hooks/session-changes"
 /**
  * 侧栏单个项目行：点击切换展开/收缩，展开其他项目时才切换当前工作区。
  */
-import { RiAddLine, RiFolder6Line, RiPushpin2Fill } from "@remixicon/react"
+import { RiAddLine, RiArrowRightSLine, RiFolder6Line, RiPushpin2Fill } from "@remixicon/react"
 import { cx } from "@/utils/cx"
 import { ProjectPopover } from "@renderer/components/ai-chat/sidebar/project-popover"
 import {
@@ -62,6 +62,7 @@ export function SidebarWorkspaceRow({
       <FolderHeader
         workspace={workspace}
         isActive={isActive}
+        isExpanded={isExpanded}
         isPinned={isPinned}
         sessionCount={sessions.length}
         onFolderClick={handleFolderClick}
@@ -84,12 +85,14 @@ export function SidebarWorkspaceRow({
 function FolderHeader({
   workspace,
   isActive,
+  isExpanded,
   isPinned,
   sessionCount,
   onFolderClick
 }: {
   workspace: RepositoryNode
   isActive: boolean
+  isExpanded: boolean
   isPinned: boolean
   sessionCount: number
   onFolderClick: () => void
@@ -98,23 +101,33 @@ function FolderHeader({
   return (
     <div
       className={cx(
-        "group flex items-center justify-between rounded-xl px-2 py-1.5 transition-colors cursor-pointer",
-        isActive
-          ? "text-text-primary font-medium"
-          : "hover:bg-background-secondary-hover text-text-secondary"
+        "group/project flex min-w-0 items-center gap-0.5 rounded-lg pr-1 transition-colors",
+        isActive ? "bg-background-secondary-default text-text-primary" : "text-text-secondary",
+        "hover:bg-background-secondary-hover hover:text-text-primary"
       )}
-      onClick={onFolderClick}
+      data-testid="sidebar-project-row"
     >
-      <div className="flex min-w-0 flex-1 items-center gap-2">
+      <button
+        type="button"
+        aria-expanded={isExpanded}
+        aria-current={isActive ? "true" : undefined}
+        onClick={onFolderClick}
+        className="flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-lg pl-1.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-500"
+        title={remoteTitle(workspace)}
+      >
+        <RiArrowRightSLine
+          aria-hidden
+          className={cx("size-3.5 shrink-0 text-text-secondary transition-transform", isExpanded && "rotate-90")}
+        />
         <RiFolder6Line
           className={cx(
             "size-4.5 shrink-0 transition-colors",
             isActive ? "text-accent-500" : "text-foreground-icon-secondary"
           )}
+          aria-hidden
         />
         <span
           className="min-w-0 flex-1 truncate text-body-medium"
-          title={remoteTitle(workspace)}
         >
           {workspace.name}
         </span>
@@ -123,23 +136,28 @@ function FolderHeader({
             {t("settings.workspace.remoteFootnote")}
           </span>
         ) : null}
-        {isPinned ? <RiPushpin2Fill className="size-3 shrink-0 text-accent-500" /> : null}
-      </div>
-      <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
+        {isPinned ? (
+          <span title={t("chat.workbenchPinnedProject")} className="flex shrink-0">
+            <RiPushpin2Fill aria-hidden className="size-3 text-accent-500" />
+            <span className="sr-only">{t("chat.workbenchPinnedProject")}</span>
+          </span>
+        ) : null}
+      </button>
+      <div className="flex shrink-0 items-center gap-0.5 transition-opacity opacity-0 pointer-coarse:opacity-100 group-hover/project:opacity-100 group-focus-within/project:opacity-100 group-has-[[data-state=open]]/project:opacity-100">
         <button
           type="button"
           title={t("chat.newChat")}
-          onClick={(event) => {
-            event.stopPropagation()
+          aria-label={t("chat.newChat")}
+          onClick={() => {
             void switchWorkspace(workspace).then(() =>
               createAndOpenSession(workspace.id, t("chat.newAgent"))
             )
           }}
-          className="flex size-5.5 items-center justify-center rounded-md text-text-tertiary shadow-2xs hover:bg-background-primary-default hover:text-text-primary"
+          className="flex size-5.5 items-center justify-center rounded-md text-text-secondary hover:bg-background-tertiary-default hover:text-text-primary"
         >
           <RiAddLine className="size-3.5 text-accent-500" />
         </button>
-        <ProjectPopover workspace={workspace} sessionCount={sessionCount} isActive={isActive} />
+        <ProjectPopover workspace={workspace} sessionCount={sessionCount} isActive={isActive} alwaysVisible />
       </div>
     </div>
   )
@@ -167,7 +185,7 @@ function SessionList({
   const { additions, deletions } = useSessionChangesSummary()
 
   return (
-    <div className="relative my-0.5 ml-2 flex flex-col gap-0.5 border-l border-separator-border/60 pl-1.5">
+    <div className="relative mb-1 mt-0.5 ml-2 flex flex-col gap-0.5 border-l border-separator-border pl-2">
       {sessions.length === 0 ? (
         <div className="flex items-center justify-between px-2 py-1 text-caption-2-medium text-text-tertiary">
           <span>{t("chat.noChats")}</span>

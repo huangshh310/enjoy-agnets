@@ -48,13 +48,13 @@ export function ChatStageHeader({
   const stopPhase = useStopPhase(sessionId)
   const title = displaySessionTitle(sessionTitle, t("chat.newAgent"))
   return (
-    <header className="@container/header flex h-12 shrink-0 items-center gap-2 px-5">
+    <header className="@container/header flex h-11 shrink-0 items-center gap-1.5 border-b border-separator-border/60 px-3">
       <RiFolder6Line className="size-4 shrink-0 text-text-secondary" aria-hidden />
       <Breadcrumb
         data-testid="chat-breadcrumb"
         className="min-w-28 flex-1 overflow-hidden"
       >
-        <BreadcrumbList className="min-w-0 flex-nowrap overflow-hidden">
+        <BreadcrumbList className="min-w-0 flex-nowrap gap-1.5 overflow-hidden">
           <BreadcrumbItem className="min-w-[4.5rem] max-w-[60%] shrink-0">
             <span
               data-testid="chat-breadcrumb-project"
@@ -78,7 +78,7 @@ export function ChatStageHeader({
       </Breadcrumb>
       <AttachedPrChip sessionId={sessionId} className="hidden @[28rem]/header:inline-flex" />
       {/* 窄头部（768 宽、侧栏停靠时只剩 ~450）：「已完成」小签先藏，不然状态区把改动面板开关挤到 x≈781（窗外）。 */}
-      <div className="ml-auto flex shrink-0 items-center gap-2">
+      <div className="ml-auto flex shrink-0 items-center gap-1">
         <div className="hidden @[36rem]/header:contents">
           <AttentionCompleteStatus />
         </div>

@@ -69,8 +69,8 @@ export function SidebarRepos({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
-      <div className="flex items-center justify-between px-2 pt-2">
-        <span className="text-body-medium font-semibold text-text-primary">
+      <div className="flex items-center justify-between gap-1 px-1.5 pt-1">
+        <span className="truncate text-caption-1-medium text-text-secondary">
           {t(sidebarListHeadingKey(grouping))}
         </span>
         <div className="flex items-center gap-0.5">
@@ -79,7 +79,11 @@ export function SidebarRepos({
             type="button"
             data-testid="create-project-trigger"
             title={t("chat.createProject")}
-            onPointerDown={(event) => requestCreateProject(event)}
+            aria-label={t("chat.createProject")}
+            onPointerDown={requestCreateProject}
+            onClick={(event) => {
+              if (event.detail === 0) requestCreateProject()
+            }}
             className="flex size-6 items-center justify-center rounded-md text-text-tertiary transition-colors hover:bg-background-secondary-hover hover:text-text-primary cursor-pointer"
           >
             <RiAddLine className="size-4" />
@@ -99,7 +103,7 @@ export function SidebarRepos({
       />
 
       {workspaces.length === 0 ? (
-        <EmptyProjects onAdd={(event) => requestCreateProject(event)} />
+        <EmptyProjects />
       ) : grouping === "status" ? (
         <SidebarStatusGroups
           sessions={allSessions}
@@ -157,11 +161,7 @@ export function SidebarRepos({
   )
 }
 
-function EmptyProjects({
-  onAdd
-}: {
-  onAdd: (event: { button?: number; preventDefault: () => void }) => void
-}) {
+function EmptyProjects() {
   const t = useT()
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border-button-default p-4 text-center">
@@ -169,7 +169,10 @@ function EmptyProjects({
       <p className="text-caption-1-medium text-text-secondary">{t("chat.noProjects")}</p>
       <button
         type="button"
-        onPointerDown={(event) => onAdd(event)}
+        onPointerDown={requestCreateProject}
+        onClick={(event) => {
+          if (event.detail === 0) requestCreateProject()
+        }}
         className="text-caption-2-medium text-accent-600 dark:text-accent-400 hover:underline cursor-pointer"
       >
         {t("chat.addProject")}

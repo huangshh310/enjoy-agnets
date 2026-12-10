@@ -71,6 +71,12 @@ test("S1-1/3/4/5 向导连模型、还差一步、空态、重开", async () => 
     })
     await expect(window.getByTestId("create-project-dialog")).toHaveCount(0)
 
+    // 同一个入口须可用键盘触发；保留上面的首次指针点击回归。
+    await window.getByTestId("create-project-trigger").press("Enter")
+    await expect(window.getByTestId("create-project-dialog")).toBeVisible()
+    await window.evaluate(() => window.__enjoyE2e?.hideCreateProject())
+    await expect(window.getByTestId("create-project-dialog")).toHaveCount(0)
+
     await window.evaluate(() => {
       location.hash = "#/settings/general"
     })

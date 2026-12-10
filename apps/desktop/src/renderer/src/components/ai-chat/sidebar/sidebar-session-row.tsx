@@ -45,7 +45,7 @@ export function SidebarSessionRow({
       className={cx(
         "group/session relative flex h-7 w-full min-w-0 items-center rounded-md",
         active
-          ? "bg-background-secondary-hover text-text-primary"
+          ? "bg-accent-500/10 text-text-primary"
           : "text-text-secondary hover:bg-background-secondary-hover hover:text-text-primary",
         className
       )}
@@ -53,25 +53,27 @@ export function SidebarSessionRow({
       <button
         type="button"
         onClick={onSelect}
-        title={`${label} · ⌘/Ctrl ${"在标签打开"}`}
+        title={`${label} · ${t("chat.workbenchOpenTabHint")}`}
+        aria-current={active ? "true" : undefined}
         className={cx(
-          "flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 overflow-hidden rounded-md px-1.5 py-0.5 text-left",
+          "flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 overflow-hidden rounded-md px-1.5 py-0.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-500",
           // 菜单钮叠在时间位置上，不占位；悬停/聚焦时右侧让出菜单钮的宽度（luna z151-2）。
           "group-hover/session:pr-7 group-focus-within/session:pr-7 group-has-[[data-state=open]]/session:pr-7"
         )}
       >
         <SessionAgentMark sessionId={sessionId} />
+        <SessionRowIdentity label={label} nameClassName={nameClassName} />
         {flagged ? (
-          <span title="Flagged" className="flex shrink-0 items-center">
-            <RiBookmarkFill className="size-3 text-accent-600 dark:text-accent-400" />
+          <span title={t("chat.workbenchFlagged")} className="flex shrink-0 items-center">
+            <RiBookmarkFill aria-hidden className="size-3 text-accent-600 dark:text-accent-400" />
+            <span className="sr-only">{t("chat.workbenchFlagged")}</span>
           </span>
         ) : null}
         {statusMeta ? <WorkflowStatusGlyph status={statusMeta.status} className={statusMeta.colorClass} /> : null}
-        <SessionRowIdentity label={label} nameClassName={nameClassName} />
         <AttachedPrChip sessionId={sessionId} compact className="max-w-16" />
         {changesSummary && (changesSummary.additions > 0 || changesSummary.deletions > 0) ? (
           <span
-            title="工作区未提交"
+            title={t("chat.workbenchSessionChanges")}
             className="flex shrink-0 items-center gap-0.5 font-mono text-caption-2-regular tabular-nums"
           >
             {changesSummary.additions > 0 ? (
@@ -84,11 +86,11 @@ export function SidebarSessionRow({
         ) : null}
         <SessionRowMeta
           running={activity.running}
-          waitingReview={activity.waitingReview}
+          waitingLabel={activity.waitingReview ? t("chat.workbenchWaiting") : null}
+          runningLabel={t("chat.workbenchRunning")}
           failedLabel={activity.failed ? t("attention.kind.error") : null}
           updatedAt={updatedAt}
           formatTime={formatTime}
-          hideOnHover={true}
         />
       </button>
       <SessionRowMenu
@@ -119,27 +121,29 @@ function SessionRowIdentity({
 
 function SessionRowMeta({
   running,
-  waitingReview,
+  waitingLabel,
+  runningLabel,
   failedLabel,
   updatedAt,
-  formatTime,
-  hideOnHover
+  formatTime
 }: {
   running: boolean
-  waitingReview: boolean
+  waitingLabel: string | null
+  runningLabel: string
   failedLabel: string | null
   updatedAt: number
   formatTime: (timestamp: number) => string
-  hideOnHover: boolean
 }) {
-  const hide = hideOnHover ? "group-hover/session:hidden group-focus-within/session:hidden group-has-[[data-state=open]]/session:hidden" : undefined
-  if (waitingReview) {
+  const hideTime = "group-hover/session:hidden group-focus-within/session:hidden group-has-[[data-state=open]]/session:hidden"
+  if (waitingLabel) {
     return (
       // 等你验收 / 拍板：中性强调色；红点只留给失败（luna #151）。
       <span
         data-testid="session-row-waiting"
-        className={cx("size-2 shrink-0 rounded-full bg-accent-500", hide)}
-        aria-label="waiting review"
+        className="size-2 shrink-0 rounded-full bg-accent-500"
+        title={waitingLabel}
+        role="img"
+        aria-label={waitingLabel}
       />
     )
   }
@@ -149,18 +153,24 @@ function SessionRowMeta({
         data-testid="session-row-failed"
         title={failedLabel}
         aria-label={failedLabel}
-        className={cx("size-2 shrink-0 rounded-full bg-text-error-primary", hide)}
+        role="img"
+        className="size-2 shrink-0 rounded-full bg-text-error-primary"
       />
     )
   }
-  if (running) return <LoadingStateGlyph variant="drive" className={cx("shrink-0", hide)} />
+  if (running) return (
+    <span className="shrink-0" title={runningLabel}>
+      <LoadingStateGlyph variant="drive" />
+      <span className="sr-only">{runningLabel}</span>
+    </span>
+  )
   const time = Number.isFinite(updatedAt) && updatedAt > 0 ? formatTime(updatedAt) : ""
   return (
     <span
       className={cx(
         SESSION_TIME_COL_CLASS,
         "shrink-0 text-right text-caption-2-regular text-text-secondary tabular-nums",
-        hide
+        hideTime
       )}
     >
       {time}
