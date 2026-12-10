@@ -1,12 +1,9 @@
-/**
- * 文件夹与工作区管理数据模型。
- */
+/** 已登记的工作区和设置页所需的展示信息。 */
+import type { WorkspaceRow } from '../../hooks/workspace-row'
+
 export interface WorkspaceItemData {
-  id: string
-  name: string
+  workspace: WorkspaceRow
   path: string
-  branch?: string
   sessionCount: number
   isCurrent: boolean
-  lastActiveAt: string
 }

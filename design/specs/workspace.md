@@ -1,6 +1,6 @@
 # spec/workspace
 
-> 工作区是 Agent 的磁盘边界。最后更新：2026-10-27（监视丢掉 node_modules 等噪声目录；文件树防抖刷新）；2026-10-10（归档结清 cancelled；无项目空态；stale last 按 MRU）
+> 工作区是 Agent 的磁盘边界。最后更新：2026-12-10（设置页按完整路径搜索、区分空态并切换已登记项目）；2026-10-27（监视丢掉 node_modules 等噪声目录；文件树防抖刷新）；2026-10-10（归档结清 cancelled；无项目空态；stale last 按 MRU）
 
 ## 当前真相
 
@@ -9,6 +9,7 @@
 当前能力：
 
 - 打开 / 列出 / 移除工作区。创建弹窗第一步选本地 / 远程。本地：先 `workspace.pickFolder` 只选路径，点「创建项目」才 `workspace.open({ path, name })`。远程：选已存主机或手填 SSH 字段 + **已有**远端路径，点「连接」走 `workspace.openSsh` + `connect`，不 `mkdir`、不调本机 `pickFolder`。`workspace.remove` 只删应用档案与该项目下会话，不删磁盘文件夹；SSH 由 main 先 `dropSshPool` 再删行，回 `{ id, lastWorkspaceId }`（按 `recentWorkspaceIds` MRU 排除已删项，没有再名单第一个），不依赖 renderer 切走 disconnect。真实切换走 `loadWorkspace` → `workspace.remember`：撞到 `Unknown workspace` 必须中止并刷新名单，不要继续 `setWorkspace`；其它 remember 失败仍不挡住切换。`open` / `openSsh` / 前台用户开跑也会写入 MRU；心跳 / 续跑 / 自动化 / workflow-step-agent / `ai.generate` 不写。`nextWorkspaceIdAfterRemove` 删的是当前 last 时改写指针；last 已不在剩余名单（stale）时也一并改写成 MRU 下一项。`workspace.open` / `openSsh` 成功后 `loadWorkspace` 立刻 `setQueryData(["workspaces"])`。启动对齐只在启动时跑一次，且只在 `workspaceId == null` 时发生：有项目进 `lastWorkspaceId`（已失效则按 `recentWorkspaceIds` 顺序，再没有才名单第一个），无项目 `clear`，禁止自动建工作区或替用户选文件夹。侧栏「新对话」无项目时 `landEmptyHome`，不弹系统选夹窗。
+- 工作区设置（`#/settings/workspace`）只列已登记项目或已有完整根路径的真实当前项目；未选工作区不造占位行。当前项目置顶，显示完整本机或 SSH 位置并按项目名、路径搜索；搜索无匹配可一键清除，与从未添加项目的空态分开。已登记项目通过与侧栏相同的 `loadWorkspace` 切换，不把路径当成本机目录再次打开；「打开本机文件夹」仍走原有入口。设置列表不显示没有数据的 Git 分支列。
 - 会话可归档：`session.archive` **先 abort 该会话仍在内存的活泵**，再把未决审批结成 `cancelled`（不是用户 deny；`settlePendingApprovalsForSession`），并把助手信封里对应工具从 `approval-requested` 折成已停止，解开档不得再弹出死卡；再戳 `archived_at`；回可选 `deniedApprovals`。侧栏不再显示，设置 `#/settings/archived` 可恢复或删除。归档 / 恢复只写 `archived_at`，不 bump `updated_at`。若归档或删除的是历史当前页，落到该窗口 past 末尾；past 空则回到空的新聊天，不 `session.create`。不是当前页只从历史两侧拿掉。移除当前项目**只剪**该项目在历史里的条目（`pruneHistory`），不弹栈、不落到 past 里的设置页；**当前条目被剪时** `pruneHistoryPages` 导航到 fallback（`showCurrent`）。归档是先落地再剪，当前已不在被剪集合，保持静默。一个不剩则 `setWorkspace(null)` 并 `landEmptyHome()` 回 `#/` 主区空态，不自动新建。不 `loadWorkspace` / `loadSession(sessions[0])` / `createAndOpenSession`。切到的 next 若是 SSH，只 `connect`，main 不会按需 lazy 建连。自动切到另一个项目时弹轻 toast「已切换到「A」」（`chat.switchedToProject`，`showAppToast` 默认 2400ms）；删光不弹。`navigateEntry` 落到路由页也要丢掉悬空 `workspaceId`。设置模块下 `ContextColumn` 换成 `ModuleNav`（`SettingsShell` 分段），**没有**项目行；删除入口只在 Chat 模块的 `AiChatSidebar` → `ProjectPopover`。切换器、面包屑、主区都读这份指针；`workspaceId == null` 时主区走无项目空态，Composer 不得再打已删 id。工作区目录管理在 `#/settings/workspace`（旧 `#/workspaces` redirect）。
 - 列目录、读文件（`workspace.readFile` 必须 jail，禁止根外绝对路径直读）
 - Git 变更列表 + 单文件 diff（Review 栏作用域：上一轮 / 未提交 / 未暂存 / 已暂存 / 分支；porcelain 保留 XY）。`workspace.changes` 回 `{ files, gitRepo? }`：`gitRepo: false` 是「这个文件夹没有用 Git 管理」，不要和干净仓库的空 `files` 混成「没有未提交改动」。审查空态走 `chat.reviewNotGit` + `chat.reviewNotGitHint`（「本轮改过的文件仍会列在下面。」），可列出本轮账本路径；**不要**「初始化 Git」。`gitRepo === false` 时 `ReviewView` 直接挂 `ReviewNotGitEmpty`，不跑 diff / 自动选文件。旧客户端若只收到数组，当作未知是否 git。

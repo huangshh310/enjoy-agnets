@@ -2,7 +2,7 @@
  * Composer 旁 mute 书签入口「提示收藏」。
  * 不进引擎 flyout「启动预设」；上浮 popover 贴 Composer 上方。
  */
-import { useState } from "react"
+import { useId, useRef, useState } from "react"
 import { RiBookmarkLine } from "@remixicon/react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { useT } from "@renderer/i18n"
@@ -17,6 +17,8 @@ import type { PromptLibraryRow } from "./prompt-library-types.ts"
 export function ComposerPromptLibraryButton() {
   const t = useT()
   const [open, setOpen] = useState(false)
+  const titleId = useId()
+  const searchRef = useRef<HTMLInputElement>(null)
   const running = useChatStore((s) => s.running)
   const library = usePromptLibrary(open)
 
@@ -30,6 +32,14 @@ export function ComposerPromptLibraryButton() {
       // 旁注已在面板底；toast 仍用「已插入」诚实口径，不说已发送
     }
     setOpen(false)
+  }
+
+  const handleToggleStar = async (row: PromptLibraryRow) => {
+    await library.toggleStar(row)
+    // 星标改变后条目可能移到另一组；仅在原按钮卸载且焦点丢失时接回面板。
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body) searchRef.current?.focus()
+    })
   }
 
   return (
@@ -55,22 +65,40 @@ export function ComposerPromptLibraryButton() {
         side="top"
         align="start"
         sideOffset={8}
-        className="w-auto border-none bg-transparent p-0 shadow-none"
+        collisionPadding={12}
+        aria-labelledby={titleId}
+        className="flex flex-col overflow-hidden rounded-xl border-separator-border bg-background-primary-default p-0 shadow-card"
+        style={{
+          width:
+            "min(24rem, calc(100vw - 24px), var(--radix-popover-content-available-width, 100vw))",
+          maxHeight: "min(28rem, 70vh, var(--radix-popover-content-available-height, 70vh))"
+        }}
         onOpenAutoFocus={(event) => {
-          // 让搜框可聚焦，但不抢死
+          if (!searchRef.current) return
           event.preventDefault()
-          const root = event.currentTarget as HTMLElement
-          root.querySelector<HTMLInputElement>('[data-testid="prompt-library-search"]')?.focus()
+          searchRef.current.focus()
         }}
       >
         <ComposerPromptLibraryPopover
+          titleId={titleId}
+          searchRef={searchRef}
           query={library.query}
           onQueryChange={library.setQuery}
+          onClearSearch={() => {
+            library.setQuery("")
+            searchRef.current?.focus()
+          }}
           starred={library.starred}
           recent={library.recent}
-          empty={library.empty}
+          read={library.read}
+          saving={library.saving}
+          saveFailed={library.saveFailed}
+          onRetry={() => {
+            searchRef.current?.focus()
+            void library.refresh()
+          }}
           onInsert={handleInsert}
-          onToggleStar={(row) => void library.toggleStar(row)}
+          onToggleStar={(row) => void handleToggleStar(row)}
           onClose={() => setOpen(false)}
           running={running}
         />
