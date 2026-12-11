@@ -17,8 +17,8 @@ function read(rel: string): string {
 
 test("review-view：非 true 早退 ReviewNotGitEmpty，不进 scope 面板", () => {
   const src = read("../review-view.tsx")
-  assert.match(src, /if \(gitRepo !== true\) return <ReviewNotGitEmpty \/>/)
-  assert.doesNotMatch(src, /if \(gitRepo === false\) return <ReviewNotGitEmpty \/>/)
+  assert.match(src, /if \(gitRepo !== true\) return <ReviewNotGitEmpty onReviewSession=/)
+  assert.doesNotMatch(src, /if \(gitRepo === false\) return <ReviewNotGitEmpty onReviewSession=/)
 })
 
 test("changes-list：treeClean 仅 gitRepo === true；否则 ReviewNotGitEmpty", () => {

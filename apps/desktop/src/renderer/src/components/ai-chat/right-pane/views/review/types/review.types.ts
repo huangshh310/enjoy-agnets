@@ -8,6 +8,7 @@ import type { ChangedFileRow } from "@renderer/stores/chat-store"
 /** 审查作用域：对齐 Codex 审查下拉选单 */
 export type ReviewScope =
   | "last-turn"    // 上一轮：Agent 最新一轮对话产生的改动
+  | "session"      // 本会话：已记录写盘差异，只读
   | "uncommitted"  // 未提交：工作区全部未提交改动
   | "unstaged"     // 未暂存：工作区尚未 git add 的文件
   | "staged"       // 已暂存：工作区已经 git add 的索引文件

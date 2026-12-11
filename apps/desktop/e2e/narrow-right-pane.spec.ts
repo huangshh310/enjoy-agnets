@@ -10,7 +10,8 @@
  * 窄窗抽屉开着时来了审批：抽屉自动收起，审批卡按钮露出、点得到；审批期间手动再开抽屉不被收回。
  * 截图：设 ENJOY_E2E_SHOTS_DIR 时落盘，文件名前缀 ENJOY_E2E_SHOT_TAG（默认 after）。
  */
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
+import { execFileSync } from "node:child_process"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { expect, test, type Locator, type Page } from "@playwright/test"
@@ -408,4 +409,126 @@ for (const lang of ["zh", "en"] as const) {
       await closeForRelaunch(app)
     }
   })
+}
+
+test("recorded review: same-file writes stay separate across sessions and restart", async () => {
+  test.setTimeout(150_000)
+  const fixture = mkdtempSync(join(tmpdir(), "enjoy-e2e-review-scope-"))
+  const workspace = join(fixture, "workspace")
+  mkdirSync(workspace)
+  const sharedFile = join(workspace, "recorded-review.txt")
+  const manualFile = join(workspace, "manual.txt")
+  const env = {
+    ...process.env,
+    ENJOY_E2E_STUB: "1",
+    ENJOY_E2E_LANG: "en",
+    ENJOY_E2E_CHAT_READY: "key",
+    ENJOY_E2E_RECORDED_REVIEW: "1",
+    ENJOY_E2E_WORKSPACE: workspace,
+    ENJOY_E2E_USERDATA: join(fixture, "profile")
+  }
+  let app: Awaited<ReturnType<typeof relaunchElectron>> | undefined
+  try {
+    writeFileSync(sharedFile, "original\n")
+    writeFileSync(manualFile, "original\n")
+    execFileSync("git", ["init", "--quiet"], { cwd: workspace })
+    execFileSync("git", ["add", "--", "recorded-review.txt", "manual.txt"], { cwd: workspace })
+    execFileSync("git", [
+      "-c", "user.name=Enjoy E2E", "-c", "user.email=enjoy@local",
+      "commit", "--quiet", "--no-gpg-sign", "-m", "Seed review workspace"
+    ], { cwd: workspace })
+
+    app = await relaunchElectron(env)
+    const page = await reviewTestWindow(app)
+    const alpha = await writeReviewFixture(page, "alpha")
+    expect(readFileSync(sharedFile, "utf8")).toBe("recorded-review-alpha\n")
+    await page.getByTestId("sidebar-new-session").click()
+    const bravo = await writeReviewFixture(page, "bravo")
+    expect(bravo).not.toBe(alpha)
+    expect(readFileSync(sharedFile, "utf8")).toBe("recorded-review-bravo\n")
+    writeFileSync(manualFile, "manually edited\n")
+
+    await openRecordedReview(page)
+    await expectRecordedWrite(page, "bravo")
+    await page.getByTestId("review-session-to-workspace").click()
+    const panel = page.getByTestId("right-pane-shell")
+    await expect(panel.getByText("manual.txt", { exact: true }).first()).toBeVisible()
+    await openRecordedReview(page)
+
+    await selectReviewSession(page, alpha)
+    await expectRecordedWrite(page, "alpha")
+    await selectReviewSession(page, bravo)
+    await expectRecordedWrite(page, "bravo")
+    await page.getByTestId("review-session-patches").locator("summary").click()
+    await shot(page, "recorded-review-session-bravo")
+    await closeForRelaunch(app)
+    app = undefined
+
+    app = await relaunchElectron(env)
+    const restarted = await reviewTestWindow(app)
+    await selectReviewSession(restarted, alpha)
+    await openRecordedReview(restarted)
+    await expectRecordedWrite(restarted, "alpha")
+    await selectReviewSession(restarted, bravo)
+    await expectRecordedWrite(restarted, "bravo")
+  } finally {
+    if (app) await closeForRelaunch(app)
+    rmSync(fixture, { recursive: true, force: true })
+  }
+})
+
+async function reviewTestWindow(app: Awaited<ReturnType<typeof relaunchElectron>>): Promise<Page> {
+  const page = await firstWindow(app)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  return page
+}
+
+function reviewSessionRows(page: Page) {
+  return page.locator('[data-testid="sidebar-session-row"][data-session-surface="tree"]')
+}
+
+async function writeReviewFixture(page: Page, marker: "alpha" | "bravo"): Promise<string> {
+  await sendComposer(page, page.getByTestId("composer-input"), `fixture recorded-review ${marker}`)
+  await expect(page.getByText(`fixture recorded-review ${marker}`, { exact: true }).first())
+    .toBeVisible({ timeout: 15_000 })
+  await expect(page.getByText("stub-ok recorded review", { exact: true }).last())
+    .toBeVisible({ timeout: 15_000 })
+  await expect(page.getByTestId("composer-stop")).toHaveCount(0)
+  const row = reviewSessionRows(page).and(page.locator('[data-active="true"]'))
+  await expect(row).toBeVisible()
+  const id = await row.getAttribute("data-session-id")
+  if (!id) throw new Error("Active review fixture session has no ID")
+  return id
+}
+
+async function selectReviewSession(page: Page, id: string) {
+  const row = reviewSessionRows(page).and(page.locator(`[data-session-id="${id}"]`))
+  await row.getByRole("button").first().click()
+  await expect(row).toHaveAttribute("data-active", "true")
+}
+
+async function openRecordedReview(page: Page) {
+  const recorded = page.getByTestId("review-session-patches")
+  if (await recorded.isVisible()) return
+  const expand = page.getByRole("button", { name: "Expand changes pane", exact: true })
+  if (await expand.isVisible()) await expand.click()
+  const panel = page.getByTestId("right-pane-shell")
+  const scope = panel.getByRole("button", { name: /^(Workspace changes|Last turn)$/, exact: true })
+  await scope.click()
+  await page.getByRole("menuitem").filter({ hasText: "Session changes" }).click()
+  await expect(recorded).toBeVisible()
+}
+
+async function expectRecordedWrite(page: Page, marker: "alpha" | "bravo") {
+  const pane = page.getByTestId("review-session-patches")
+  const record = pane.locator("details")
+  const added = marker === "alpha" ? /(?:^|\n)\+recorded-review-alpha(?:\n|$)/u
+    : /(?:^|\n)\+recorded-review-bravo(?:\n|$)/u
+  const otherAdded = marker === "alpha" ? /(?:^|\n)\+recorded-review-bravo(?:\n|$)/u
+    : /(?:^|\n)\+recorded-review-alpha(?:\n|$)/u
+  await expect(record).toHaveCount(1)
+  const pre = record.locator("pre")
+  await expect.poll(() => pre.textContent()).toMatch(added)
+  expect(await pre.textContent()).not.toMatch(otherAdded)
+  await expect(pane.getByText("manual.txt", { exact: true })).toHaveCount(0)
 }
