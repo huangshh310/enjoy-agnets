@@ -35,6 +35,7 @@ import {
 import {
   stubApprovedWriteResult,
   stubPolicyAllowedWriteParts,
+  stubRecordedReviewParts,
   isWriteHtmlPrompt,
   stubHtmlWriteParts,
   stubWriteApprovalPart,
@@ -287,6 +288,13 @@ export async function* createE2eStubStream(
   if (isVerySlowPrompt(prompt)) {
     yield* emitText(verySlowHead(), signal, verySlowDelayMs())
     yield* emitStubWriteTurn(signal, opts)
+    return
+  }
+  const recordedReview = await stubRecordedReviewParts(prompt, `tool_stub_review_${stubWriteSeq + 1}`)
+  if (recordedReview) {
+    stubWriteSeq += 1
+    for (const part of recordedReview) yield part
+    yield* emitText("stub-ok recorded review", signal)
     return
   }
   if (isWriteHtmlPrompt(prompt)) {
