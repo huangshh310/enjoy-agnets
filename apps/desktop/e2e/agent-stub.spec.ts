@@ -1,13 +1,14 @@
 /**
  * 无真实 Key 的窗口流：stub 发聊天、停止、刷新恢复、审批、知识索引、工作流、导入资产。
  */
-import { mkdtempSync, writeFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { existsSync } from "node:fs"
 import { expect, test, type Locator, type Page } from "@playwright/test"
 import type { ElectronApplication } from "playwright"
 import { sendComposer } from "./send-composer"
+import { observeSessionWrites } from "./session-allow-probe"
 
 const mainEntry = join(process.cwd(), "out/main/index.js")
 
@@ -154,7 +155,8 @@ test("stub Agent：发送、停止、恢复、审批、知识、工作流、导�
 })
 
 test("本会话总是允许：同会话跨轮不弹卡，新会话与归档后仍要问", async () => {
-  const app = await launchStubApp("# e2e session allow\n", 180_000, { lang: "zh" })
+  const workspace = mkdtempSync(join(tmpdir(), "enjoy-e2e-session-allow-"))
+  const app = await launchStubApp("# e2e session allow\n", 180_000, { lang: "zh", workspace })
   if (!app) return
   try {
     const window = await readyWindow(app)
@@ -164,8 +166,8 @@ test("本会话总是允许：同会话跨轮不弹卡，新会话与归档后�
     const firstId = await firstSessionId(window)
     expect(firstId.length).toBeGreaterThan(0)
 
-    await sendWriteExpectExecuted(window, composer)
-    await sendWriteExpectExecuted(window, composer)
+    await checkSessionWrites(window, composer, firstId)
+    expect(readFileSync(join(workspace, "e2e-stub.txt"), "utf8")).toBe("from stub")
 
     await window.locator('[data-testid="sidebar-new-session"]').click()
     await sendComposer(window, composer, "please write a note")
@@ -482,7 +484,7 @@ async function forceStubTheme(window: Page, theme: "light" | "dark") {
   await window.evaluate((next) => {
     document.documentElement.classList.toggle("dark", next === "dark")
     document.documentElement.dataset.theme = next
-    window.dispatchEvent(new CustomEvent("boardui:theme-change", { detail: next }))
+    globalThis.dispatchEvent(new CustomEvent("boardui:theme-change", { detail: next }))
   }, theme)
 }
 
@@ -499,7 +501,7 @@ async function waitRanCount(window: Page, key: string, count: number) {
 async function launchStubApp(
   readme: string,
   timeoutMs = 90_000,
-  opts?: { lang?: "zh" | "en" }
+  opts?: { lang?: "zh" | "en"; workspace?: string }
 ): Promise<ElectronApplication | null> {
   test.setTimeout(timeoutMs)
   test.skip(!existsSync(mainEntry), "out/main/index.js missing; run desktop build first")
@@ -509,7 +511,7 @@ async function launchStubApp(
     test.skip(true, "playwright electron launcher unavailable")
     return null
   }
-  const workspace = mkdtempSync(join(tmpdir(), "enjoy-e2e-ws-"))
+  const workspace = opts?.workspace ?? mkdtempSync(join(tmpdir(), "enjoy-e2e-ws-"))
   const userData = mkdtempSync(join(tmpdir(), "enjoy-e2e-ud-"))
   writeFileSync(join(workspace, "readme.md"), readme)
   return electron.launch({
@@ -547,7 +549,7 @@ async function readyWindow(app: ElectronApplication): Promise<Page> {
 async function sendWriteAndAllowSession(window: Page, composer: ReturnType<Page["locator"]>) {
   await sendComposer(window, composer, "please write a note")
   // 不用 force：force 不做命中检查，卡片还在滚 / 动画时会点到旁边的「允许一次」或空处，
-  // 「本会话允许」没记上，下一轮 sendWriteExpectExecuted 又弹卡 → L558 超时（CI 偶发）。
+  // 「本会话允许」没记上，下一轮又弹卡。
   const allowSession = window.locator('[data-testid="approval-session"]')
   await expect(allowSession).toBeVisible({ timeout: 15_000 })
   await expect(allowSession).toBeEnabled({ timeout: 8_000 })
@@ -570,16 +572,54 @@ async function clickThreadAction(button: Locator, timeout = 10_000) {
   await button.click({ timeout })
 }
 
-async function sendWriteExpectExecuted(window: Page, composer: ReturnType<Page["locator"]>) {
-  const before = await countAllowedWrite(window)
-  await sendComposer(window, composer, "please write a note")
-  await window.waitForFunction(
-    (prev) => (document.body.innerText.match(/stub-ok allowed write/g)?.length ?? 0) > prev,
-    before,
-    { timeout: 15_000 }
-  )
-  await expect(window.locator('[data-testid="approval-allow"]')).toHaveCount(0)
-  await expect(window.locator('[data-testid="approval-session"]')).toHaveCount(0)
+async function checkSessionWrites(window: Page, composer: Locator, sessionId: string) {
+  const probe = await window.evaluateHandle(observeSessionWrites, sessionId)
+  try {
+    // Preserve the same consecutive sends. Identical user rows can be deduplicated
+    // for 8 s; a count of SQLite rows cannot establish how many runs executed.
+    for (const turn of [1, 2]) {
+      const before = await countAllowedWrite(window)
+      await sendComposer(window, composer, "please write a note")
+      await window.waitForFunction(
+        ({ probe, turn, before }) => {
+          if (probe.runs.some((run) => run.approval || run.failed)) {
+            throw new Error("Session-allowed write requested approval again or failed")
+          }
+          const rendered = document.body.innerText.match(/stub-ok allowed write/g)?.length ?? 0
+          const result = probe.runs[turn - 1]?.results.length ?? 0
+          return rendered > before && result > 0 && (turn === 1 || probe.runs.every((run) => run.ended))
+        },
+        { probe, turn, before },
+        { timeout: 15_000 }
+      )
+      await expect(window.locator('[data-testid="approval-allow"]')).toHaveCount(0)
+      await expect(window.locator('[data-testid="approval-session"]')).toHaveCount(0)
+    }
+    const { runs, gestures } = await probe.evaluate(({ runs, gestures }) => ({ runs, gestures }))
+    expect(runs).toHaveLength(2)
+    expect(new Set(runs.map((run) => run.id)).size).toBe(2)
+    expect(new Set(runs.map((run) => run.starts[0])).size).toBe(2)
+    for (const run of runs) {
+      expect(run.starts).toEqual([expect.stringMatching(/.+/)])
+      expect(run.results).toEqual([{ id: run.starts[0], ok: true }])
+      expect(run.approval || run.failed).toBe(false)
+    }
+    for (const started of [0, 1]) {
+      expect(gestures).toContainEqual(
+        expect.objectContaining({ event: "click", trusted: true, button: "composer-send", started })
+      )
+    }
+  } catch (error) {
+    const snapshot = await probe.evaluate((p) => p.diagnostics()).catch(() => ({ pageUnavailable: true }))
+    await test.info().attach("session-write-evidence", {
+      body: JSON.stringify(snapshot, null, 2),
+      contentType: "application/json"
+    })
+    throw error
+  } finally {
+    await probe.evaluate((p) => p.close()).catch(() => undefined)
+    await probe.dispose().catch(() => undefined)
+  }
 }
 
 async function countAllowedWrite(window: Page): Promise<number> {

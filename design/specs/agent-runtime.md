@@ -1,6 +1,6 @@
 # spec/agent-runtime
 
-> 主进程里的 ToolLoopAgent：流式、工具、审批、模式。最后更新：2026-11-01（④ repo_outline 符号地图 PR A：wasm 懒加载 + 预算 + 目录降级；此前 2026-10-15（#136 r5：「再发一次」fail closed、快照按会话、后台回滚拍快照与标题复原、跨会话还稿不串；#136 r4：「再发一次」只重发留下的那一句；#136 gate2：出字前回滚附件回草稿、首句自动标题复原；#136 重放到 #135：#136：闸码即撕泡，不只认 `preOutput===true`；迟到 `run.start` 不补泡；#135：首字前失败回滚本轮气泡；`clientRequestId`；will-quit fail-closed 走 settle restart；助手行先认信封 runId；立即运行不伪造 scheduledAt；本会话允许：分表 / 缺 origin 失败关闭 / 解释器拒表 / 会话标记 / 范围 list+revoke / 叶子给 renderer / 水位对库 / 显式截断；leo MF-A/B/C：截断重试只认原尾巴并带编辑内容，bash 会话允许改为整条命令完全相同；jojo P1：名单先对成库 id，非最后一条重新生成先确认；luna P2/P3：截断后重算待验收、保守只读 bash 不进待验收；#135：首字前失败回滚本轮气泡（只删本轮新插入行，续跑 / 回挂不删）；`preOutput`；`clientRequestId`）
+> 主进程里的 ToolLoopAgent：流式、工具、审批、模式。最后更新：2026-12-12（会话连续写入窗口验收；此前 2026-11-01：④ repo_outline 符号地图 PR A：wasm 懒加载 + 预算 + 目录降级；此前 2026-10-15（#136 r5：「再发一次」fail closed、快照按会话、后台回滚拍快照与标题复原、跨会话还稿不串；#136 r4：「再发一次」只重发留下的那一句；#136 gate2：出字前回滚附件回草稿、首句自动标题复原；#136 重放到 #135：#136：闸码即撕泡，不只认 `preOutput===true`；迟到 `run.start` 不补泡；#135：首字前失败回滚本轮气泡；`clientRequestId`；will-quit fail-closed 走 settle restart；助手行先认信封 runId；立即运行不伪造 scheduledAt；本会话允许：分表 / 缺 origin 失败关闭 / 解释器拒表 / 会话标记 / 范围 list+revoke / 叶子给 renderer / 水位对库 / 显式截断；leo MF-A/B/C：截断重试只认原尾巴并带编辑内容，bash 会话允许改为整条命令完全相同；jojo P1：名单先对成库 id，非最后一条重新生成先确认；luna P2/P3：截断后重算待验收、保守只读 bash 不进待验收；#135：首字前失败回滚本轮气泡（只删本轮新插入行，续跑 / 回挂不删）；`preOutput`；`clientRequestId`）
 
 ## 当前真相
 
@@ -95,6 +95,8 @@ ToolLoop `stopWhen` 走 SDK `stepCountIs` + `isLoopFinished`（当前恒 false�
 - SDK 能力表：[../references/vercel-ai-sdk-7-feature-matrix.md](../references/vercel-ai-sdk-7-feature-matrix.md)
 
 ## 已知坑
+
+- **隐患（会话允许验收）**：相同正文和附件在 8 秒内可跳过重复用户行 INSERT（`persist-user-turn-dedupe.ts`），这不等于跳过运行。单看库中用户行数或整页成功文案，不能判断后两次写入是否各自获批、执行。窗口测试保留连续真实点击和文案检查，按会话、runId、toolCallId 核对两次不同的自动放行结果；失败附件 `session-write-evidence` 仅记交互与事件摘要，不收集正文。新会话及归档恢复仍须重新审批。
 
 - **隐患**：点「本会话总是允许」后下一句仍弹卡。根因有两层，都不是 #141。① 非 `desktop_act` 的 `allow_session` 只写入当前 run 的 `sessionApprovedTools` / `sessionApprovedBashPrefixes`；每一轮 `agent.run` 新开 run，种子只读 desktop 表，写盘 / bash 等于每轮重新问。正确做法：main 侧 `sessionId::runtimeId → { toolNames, bashPrefixes }` 与 desktop 表同寿命，`applySessionAllowDecision` 双写，**仅显式 user origin** 的 `holdAgentRun` 种子写盘/bash，归档 / 删除 / `truncateFrom`（rewind）/ regenerate / edit-and-resend 一起清。截断不得只靠 renderer `clearSessionAllow`：会话表带水位（id 序列哈希 + 条数），种子前对库，前缀对不上、条数变少或入参比库短则清；persist 只前推水位；漏旗标仍清。删消息必须 renderer 交出 `truncateAfterMessageId` + `expectedTailIds`。敏感 / 二次确认 / `ask_user_questions` / 危险 bash 仍每次问。② e2e stub 组了 `policy` 却不看，凡 `/\bwrite\b/` 都吐审批卡。正确做法：`createE2eStubStream` 接 `isToolApproved`（`resolveToolApproval("write_file", mode, policy, input) === "approved"`），已放行则直接写 `e2e-stub.txt` 并吐 tool-call + tool-result +「stub-ok allowed write」，不弹卡。`isE2eStub` 自己读 `app.isPackaged`（测试注入；**读不到 app 当打包**），还要隔离 userData（`ENJOY_E2E_USERDATA` / `ENJOY_DEV_USERDATA`）；**明确已打包**才忽略这两项，即使有 stub 环境变量也不走 stub / vault 明文。读不到 app 时 `index.ts` 仍认隔离目录，避免 e2e 对不上库。
 - **隐患**：心跳 / 自动化 / 补跑若从同一张会话表种子，会继承用户刚点的 `write_file` / bash 前缀，无人值守轮次等于已被放行。正确做法：`RunAgentInput.origin` 显式区分 `user | heartbeat | automation | catch_up`；renderer 剥掉；checkpoint 回挂写 origin，缺省只按 `automationSource` 推断，**禁止**用 `hb_` 前缀猜，也**禁止** `infer` 默认成 `user`。只有 Composer 发送 / 重发（`runAgent` 显式盖 `origin: "user"`）种子写盘/bash 表；其余只并 desktop 表。
