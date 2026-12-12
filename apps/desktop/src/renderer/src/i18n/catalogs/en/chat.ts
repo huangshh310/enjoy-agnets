@@ -1210,7 +1210,7 @@ export const enChat = {
   paneContext: "Context",
   paneContextHint: "Active sources, tool runs & inspector",
   paneReview: "Review",
-  paneReviewHint: "Uncommitted diff and commit history",
+  paneReviewHint: "Session edits, Git changes and history",
   paneTerminal: "Terminal",
   paneTerminalHint: "Project shell",
   paneBrowser: "Browser",

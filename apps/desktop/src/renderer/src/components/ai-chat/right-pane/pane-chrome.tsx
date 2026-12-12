@@ -49,7 +49,7 @@ export function RightPaneChrome({
             <div
               key={tab.id}
               className={cx(
-                "group flex h-8 max-w-[160px] shrink-0 items-center rounded-2lg pl-2 pr-0.5",
+                "group flex h-8 max-w-[160px] shrink-0 items-center gap-1 rounded-2lg pl-2 pr-0.5",
                 selected
                   ? "bg-background-secondary-default text-text-primary"
                   : "text-text-secondary"
@@ -68,7 +68,7 @@ export function RightPaneChrome({
                 aria-label={t("chat.closePane", { name: def.label })}
                 onClick={() => onClose(tab.id)}
                 className={cx(
-                  "rounded-md p-0.5 text-foreground-icon-secondary opacity-0 hover:bg-background-secondary-hover group-hover:opacity-100",
+                  "grid size-6 shrink-0 place-items-center rounded-md text-foreground-icon-secondary opacity-0 hover:bg-background-secondary-hover group-hover:opacity-100 group-focus-within:opacity-100",
                   PANE_FOCUS
                 )}
               >

@@ -1200,7 +1200,7 @@ export const zhChat = {
   paneContext: "上下文",
   paneContextHint: "挂载源、工具执行与运行检查器",
   paneReview: "审查",
-  paneReviewHint: "未提交差异与提交记录",
+  paneReviewHint: "会话改动、Git 差异与提交记录",
   paneTerminal: "终端",
   paneTerminalHint: "项目 Shell",
   paneBrowser: "浏览器",

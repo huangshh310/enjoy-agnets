@@ -1,7 +1,7 @@
 /**
  * 右栏外壳：空态选工具，打开后用标签切换审查 / 终端 / 浏览器 / 文件。
  */
-import { useEffect, useRef } from "react"
+import { useEffect, useId, useRef } from "react"
 import { QuietIconButton } from "@/components/base/buttons/quiet-icon-button"
 import { RiContractRightLine } from "@remixicon/react"
 import { PaneWidthToggle } from "./pane-width-toggle"
@@ -55,6 +55,7 @@ export function RightPane({
     }
   }, [workspaceId, reset])
 
+  const pickerTitleId = useId()
   const empty = tabs.length === 0
 
   return (
@@ -64,7 +65,10 @@ export function RightPane({
       className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-3xl shadow-card"
     >
       {empty ? (
-        <div className="flex h-11 shrink-0 items-center justify-end gap-0.5 px-3">
+        <div className="flex h-11 shrink-0 items-center gap-0.5 border-b border-separator-border px-3">
+          <h2 id={pickerTitleId} className="min-w-0 flex-1 truncate pl-1 text-body-semibold text-text-primary">
+            {t("chat.workbenchTitle")}
+          </h2>
           <PaneWidthToggle maximized={maximized} onToggle={onToggleWidth} />
           <QuietIconButton icon={RiContractRightLine} aria-label={t("chat.collapsePane")} onClick={onCollapse} />
         </div>
@@ -82,7 +86,7 @@ export function RightPane({
       )}
 
       {empty ? (
-        <RightPanePicker onPick={openTool} />
+        <RightPanePicker labelledBy={pickerTitleId} onPick={openTool} />
       ) : (
         tabs.map((tab) => (
           <div

@@ -545,3 +545,42 @@ async function expectRecordedWrite(page: Page, marker: "alpha" | "bravo") {
   expect(await pre.textContent()).not.toMatch(otherAdded)
   await expect(pane.getByText("manual.txt", { exact: true })).toHaveCount(0)
 }
+
+test("工作台键盘打开工具后，Tab 到关闭按钮可见、可按，关闭后返回工作台", async () => {
+  test.setTimeout(90_000)
+  const workspace = mkdtempSync(join(tmpdir(), "enjoy-e2e-picker-ws-"))
+  const userData = mkdtempSync(join(tmpdir(), "enjoy-e2e-picker-ud-"))
+  const app = await relaunchElectron({
+    ...process.env,
+    ENJOY_E2E_STUB: "1",
+    ENJOY_E2E_LANG: "en",
+    ENJOY_E2E_CHAT_READY: "key",
+    ENJOY_E2E_WORKSPACE: workspace,
+    ENJOY_E2E_USERDATA: userData
+  })
+  try {
+    const page = await firstWindow(app)
+    await page.setViewportSize({ width: 733, height: 480 })
+    await page.locator(`header button[aria-label="${COPY.en.expand}"]`).click()
+    const shell = page.getByTestId("right-pane-shell")
+    const picker = shell.getByTestId("workbench-picker")
+    await expect(picker).toBeVisible()
+    await expect(picker.getByRole("button")).toHaveCount(6)
+    expect(await picker.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    await picker.getByRole("button", { name: "Context", exact: true }).press("Enter")
+    const tab = shell.getByRole("button", { name: "Context", exact: true })
+    const close = shell.getByRole("button", { name: "Close Context", exact: true })
+    await expect(close).toBeAttached()
+    // 不让 hover 兜底；Playwright 的 toBeVisible 本身无法识别 opacity: 0。
+    await page.mouse.move(1, 1)
+    await tab.press("Tab")
+    await expect(close).toBeFocused()
+    await expect(close).toHaveCSS("opacity", "1")
+    await page.keyboard.press("Enter")
+    await expect(picker).toBeVisible()
+  } finally {
+    await closeForRelaunch(app)
+    rmSync(userData, { recursive: true, force: true })
+    rmSync(workspace, { recursive: true, force: true })
+  }
+})
