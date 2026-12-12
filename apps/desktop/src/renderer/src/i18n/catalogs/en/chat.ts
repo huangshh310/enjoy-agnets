@@ -1288,6 +1288,7 @@ export const enChat = {
   reviewSessionNoSelection: "Open a chat first.",
   reviewSessionLoading: "Loading chat history…",
   reviewSessionUnavailable: "This chat's history couldn't be loaded.",
+  reviewSessionRetry: "Reload history",
   reviewSessionNoPatches: "No recorded write diffs in the loaded history.",
   reviewScopeUnstaged: "Unstaged",
   reviewScopeStaged: "Staged",

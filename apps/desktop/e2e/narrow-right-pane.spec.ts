@@ -471,6 +471,19 @@ test("recorded review: same-file writes stay separate across sessions and restar
     await expectRecordedWrite(restarted, "alpha")
     await selectReviewSession(restarted, bravo)
     await expectRecordedWrite(restarted, "bravo")
+
+    // Alpha is in the chat paint cache. A rejected refresh must not report cached diffs or an empty history.
+    const pane = restarted.getByTestId("review-session-patches")
+    await app.evaluate(() => { process.env.ENJOY_E2E_SESSION_MESSAGES_FAULT = "error" })
+    await selectReviewSession(restarted, alpha)
+    await expect(pane.getByRole("status")).toContainText("This chat's history couldn't be loaded.")
+    await expect(pane.locator("details")).toHaveCount(0)
+    await expect(pane.getByText("No recorded write diffs in the loaded history.")).toHaveCount(0)
+    await app.evaluate(() => { delete process.env.ENJOY_E2E_SESSION_MESSAGES_FAULT })
+    await pane.getByRole("button", { name: "Reload history" }).click()
+    await expectRecordedWrite(restarted, "alpha")
+    await selectReviewSession(restarted, bravo)
+    await expectRecordedWrite(restarted, "bravo")
   } finally {
     if (app) await closeForRelaunch(app)
     rmSync(fixture, { recursive: true, force: true })

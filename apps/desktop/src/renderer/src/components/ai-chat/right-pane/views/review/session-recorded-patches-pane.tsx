@@ -1,30 +1,73 @@
-import { useMemo, useSyncExternalStore } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { RiArrowGoBackLine, RiArrowRightSLine, RiFileCodeLine } from "@remixicon/react"
 import { useT } from "@renderer/i18n"
 import {
-  isSessionHistoryHydrated,
-  subscribeSessionHistory,
+  HISTORY_PENDING_MAX_MS,
+  sessionHistoryReadState,
   useSessionHistoryPending
 } from "@renderer/hooks/session-history-pending"
+import { threadFromRows, type SessionMessageRow } from "@renderer/hooks/hydrate-thread"
+import { getIde } from "@renderer/lib/ide"
 import { useChatStore } from "@renderer/stores/chat-store"
-import { sessionRecordedPatches } from "./session-recorded-patches"
+import { sessionRecordedPatches, type RecordedPatch } from "./session-recorded-patches"
 
 export function SessionRecordedPatchesPane({ onWorkspace }: { onWorkspace: () => void }) {
-  const t = useT()
   const sessionId = useChatStore((state) => state.sessionId)
-  const messages = useChatStore((state) => state.messages)
-  // A recently switched session may not have received its transcript yet.
-  const hydrated = useSyncExternalStore(
-    subscribeSessionHistory,
-    () => sessionId !== null && isSessionHistoryHydrated(sessionId)
+  const pending = useSessionHistoryPending(sessionId, 0, false, "read")
+  const ready = sessionHistoryReadState(sessionId) === "ready"
+  // Switching sessions or receiving an authoritative hydrate discards any local retry.
+  return (
+    <RecordedHistory
+      key={JSON.stringify([sessionId, ready])}
+      sessionId={sessionId}
+      ready={ready}
+      pending={pending}
+      onWorkspace={onWorkspace}
+    />
   )
-  const pending = useSessionHistoryPending(sessionId, 0, false)
-  const patches = useMemo(() => hydrated ? sessionRecordedPatches(messages) : [], [hydrated, messages])
+}
+
+function RecordedHistory({ sessionId, ready, pending, onWorkspace }: {
+  sessionId: string | null
+  ready: boolean
+  pending: boolean
+  onWorkspace: () => void
+}) {
+  const t = useT()
+  const messages = useChatStore((state) => state.messages)
+  const [retry, setRetry] = useState<"loading" | RecordedPatch[] | null>(null)
+  // Review may retry a rejected/timed-out read, but must never reopen a chat or modify its paint state.
+  useEffect(() => {
+    if (retry !== "loading" || !sessionId) return
+    let active = true
+    const timer = window.setTimeout(() => {
+      active = false
+      setRetry(null)
+    }, HISTORY_PENDING_MAX_MS)
+    async function read(id: string) {
+      try {
+        const rows = await getIde().session.messages({ sessionId: id }) as SessionMessageRow[]
+        if (active) setRetry(sessionRecordedPatches(threadFromRows(rows)))
+      } catch {
+        if (active) setRetry(null)
+      }
+    }
+    void read(sessionId)
+    return () => {
+      active = false
+      window.clearTimeout(timer)
+    }
+  }, [retry, sessionId])
+  const patches = useMemo(
+    () => ready ? sessionRecordedPatches(messages) : Array.isArray(retry) ? retry : [],
+    [ready, messages, retry]
+  )
+  const unavailable = sessionId && !pending && !ready && retry === null
   const stateLabel = !sessionId
     ? t("chat.reviewSessionNoSelection")
-    : pending
+    : pending || retry === "loading"
       ? t("chat.reviewSessionLoading")
-      : !hydrated
+      : unavailable
         ? t("chat.reviewSessionUnavailable")
         : t("chat.reviewSessionNoPatches")
 
@@ -42,11 +85,20 @@ export function SessionRecordedPatchesPane({ onWorkspace }: { onWorkspace: () =>
           {t("chat.reviewScopeUncommitted")}
         </button>
       </div>
-      <div key={sessionId} className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
         <p className="py-3 text-caption-1-regular text-text-secondary">{t("chat.reviewSessionPatchHint")}</p>
         {patches.length === 0 ? (
           <p role="status" className="rounded-lg bg-background-secondary-default p-3 text-caption-1-medium text-text-primary">
             {stateLabel}
+            {unavailable && (
+              <button
+                type="button"
+                className="focus-ring mt-2 block cursor-pointer rounded-md text-caption-1-medium underline underline-offset-2"
+                onClick={() => setRetry("loading")}
+              >
+                {t("chat.reviewSessionRetry")}
+              </button>
+            )}
           </p>
         ) : (
           <ol className="flex flex-col gap-2">

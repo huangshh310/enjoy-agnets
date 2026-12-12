@@ -1277,6 +1277,7 @@ export const zhChat = {
   reviewSessionNoSelection: "先打开一个会话。",
   reviewSessionLoading: "正在加载会话记录…",
   reviewSessionUnavailable: "暂时无法读取这个会话的记录。",
+  reviewSessionRetry: "重新加载记录",
   reviewSessionNoPatches: "当前加载的记录里没有已保存的写盘差异。",
   reviewScopeUnstaged: "未暂存",
   reviewScopeStaged: "已暂存",
