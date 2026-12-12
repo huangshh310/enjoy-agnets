@@ -13,6 +13,7 @@ test("拉历史失败：返回同一个 error 对象（loadSession 原样抛出�
   const boom = new Error("messages failed")
   assert.equal(settleFailedSessionHydrate(boom, { sessionId: "ses_fail", generation }), boom)
   assert.equal(pending.isSessionHistoryHydrated("ses_fail"), true)
+  assert.equal(pending.sessionHistoryReadState("ses_fail"), "failed")
   const plain = { code: "E_NOT_ERROR" }
   assert.equal(settleFailedSessionHydrate(plain, { sessionId: "ses_fail", generation }), plain)
 })
@@ -24,6 +25,7 @@ test("A→B→A 竞态：第一次 A 的迟到失败（世代已过期）不提�
   const secondA = bumpSessionHydrateGeneration() // 又切回 A，前台仍是 A
   settleFailedSessionHydrate(new Error("late"), { sessionId: "ses_race_a", generation: firstA })
   assert.equal(pending.isSessionHistoryHydrated("ses_race_a"), false)
+  assert.equal(pending.sessionHistoryReadState("ses_race_a"), "pending")
   settleFailedSessionHydrate(new Error("now"), { sessionId: "ses_race_a", generation: secondA })
   assert.equal(pending.isSessionHistoryHydrated("ses_race_a"), true)
 })
@@ -47,4 +49,24 @@ test("接线：loadSession 拉历史失败时 throw settleFailedSessionHydrate(e
     body,
     /try \{\s*rows = \(await getIde\(\)\.session\.messages\(\{ sessionId \}\)\) as MessageRow\[\]\s*\} catch \(error\) \{[^}]*throw settleFailedSessionHydrate\(error, \{ sessionId, generation, stale \}\)\s*\}/
   )
+})
+
+test("缓存允许聊天先画，但审查等待读库；失败、成功和重新打开各自通知订阅者", () => {
+  const id = "ses_cached_review"
+  useChatStore.setState({ sessionId: id })
+  const states: string[] = []
+  const off = pending.subscribeSessionHistory(() => states.push(pending.sessionHistoryReadState(id)))
+  try {
+    pending.markSessionHistoryHydrated(id, { source: "cached" })
+    assert.equal(pending.isSessionHistoryHydrated(id), true)
+    assert.equal(pending.sessionHistoryReadState(id), "pending")
+    settleFailedSessionHydrate(new Error("failed"), { sessionId: id, generation: bumpSessionHydrateGeneration() })
+    assert.equal(pending.isSessionHistoryHydrated(id), true)
+    pending.markSessionHistoryHydrated(id)
+    pending.noteSessionOpened(id)
+    assert.deepEqual(states, ["pending", "failed", "ready", "pending"])
+    assert.equal(pending.isSessionHistoryHydrated(id), false)
+  } finally {
+    off()
+  }
 })

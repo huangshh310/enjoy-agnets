@@ -1,7 +1,7 @@
 /**
  * 审批裁切（733 托盘展开审批可点，B′）：#224 slot、#228 K12 squeeze 之外的第三路单行条进入条件。
  * 只吃 DOM 实测，不读审批状态、不写死任何视口 / 地板值：
- * - 进入：审批 footer 的 bottom 越过对话外壳（chat-conversation 的 parentElement，裁切线）bottom 超过亚像素 → 转条；
+ * - 进入：审批 footer 的 bottom 越过对话外壳（chat-conversation 的 parentElement，裁切线）bottom 超过亚像素，或内容已压到最小且贴边 → 转条；
  *   必须量外壳不量列（列被审批地板撑过外壳时，列底比裁切线低，量列会少算）。
  * - 释放：footer 消失 → 立即放；否则只按「外壳高 − 列地板 ≥ 整簇长回量 + 8」放（R1）。
  *   不拿「裁切线 − footer 底」当余量：不被裁时它恒为卡片 / dock 底内边距，量不到真实余地。
@@ -72,7 +72,7 @@ export type TrayApprovalClipInput = {
   stripHeldElsewhere?: boolean
 }
 
-function finite(n: number | null): n is number {
+function finite(n: number | null | undefined): n is number {
   return n != null && Number.isFinite(n)
 }
 
@@ -84,7 +84,13 @@ export function nextTrayApprovalClip(prev: TrayApprovalClip, m: TrayApprovalClip
   if (!prev.on) {
     if (m.stripHeldElsewhere) return prev
     const clipPx = m.footerBottom - m.clipBottom
-    if (!(clipPx > APPROVAL_CLIP_SUBPIXEL_PX)) return prev
+    // 逐 px 缩窗时，等测到越线再同步提交仍可能晚一帧。只有 footer 已贴边且内容
+    // 已无压缩余量才提前转条；量不到内容需求时仍按实际裁切判定。
+    const atLimit =
+      clipPx >= -APPROVAL_CLIP_SUBPIXEL_PX &&
+      finite(m.clipH) && finite(m.contentNeedPx) &&
+      m.clipH - m.contentNeedPx <= APPROVAL_CLIP_SUBPIXEL_PX
+    if (clipPx <= APPROVAL_CLIP_SUBPIXEL_PX && !atLimit) return prev
     return {
       on: true,
       entryClusterPx: finite(m.clusterPx) ? m.clusterPx : null,
@@ -118,7 +124,7 @@ export function nextTrayApprovalClip(prev: TrayApprovalClip, m: TrayApprovalClip
   // R4：闩住时外壳须再长 ≥ 8。
   if (next.blockedBelowPx != null && m.clipH < next.blockedBelowPx + APPROVAL_CLIP_RELEASE_PX) return next
   // R1：外壳高 − max(地板, 内容需求) ≥ 长回量 + 8。
-  const need = finite(m.contentNeedPx ?? null) ? Math.max(m.floorPx, m.contentNeedPx as number) : m.floorPx
+  const need = finite(m.contentNeedPx) ? Math.max(m.floorPx, m.contentNeedPx) : m.floorPx
   if (m.clipH - need >= next.regrowPx + APPROVAL_CLIP_RELEASE_PX) {
     return { ...TRAY_APPROVAL_CLIP_OFF, releasedByGeometry: true, blockedBelowPx: next.blockedBelowPx }
   }

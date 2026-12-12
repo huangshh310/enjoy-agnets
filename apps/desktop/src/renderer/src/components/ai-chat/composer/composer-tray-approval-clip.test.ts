@@ -48,6 +48,42 @@ test("B′ 进入：展开 q2 208/185、q0 204/179 → 转条；紧凑 215/220�
   assert.equal(nextTrayApprovalClip(TRAY_APPROVAL_CLIP_OFF, m({ footerBottom: 185.4, clipBottom: 185, clipH: 64 })).on, false)
 })
 
+test("C3：逐 px 缩矮到审批内容刚好贴边就转条，再矮 1px 仍保持", () => {
+  // 733 宽：q2 折叠坞 503 → 502 时外壳 87 → 86，q0 505 → 504 时 83 → 82。
+  for (const [need, cluster] of [[87, 258], [83, 264]] as const) {
+    const at = (height: number, strip: boolean) => m({
+      footerBottom: 121 + need,
+      clipBottom: 121 + height,
+      clipH: height,
+      contentNeedPx: need,
+      clusterPx: cluster - (strip ? 67 : 0),
+      stripApplied: strip
+    })
+    const room = nextTrayApprovalClip(TRAY_APPROVAL_CLIP_OFF, at(need + 1, false))
+    assert.equal(room.on, false)
+    const edge = nextTrayApprovalClip(room, at(need, false))
+    assert.equal(edge.on, true)
+    assert.equal(edge.entryClusterPx, cluster)
+    const smaller = nextTrayApprovalClip(edge, at(need - 1 + 67, true))
+    assert.equal(smaller.on, true)
+    assert.equal(smaller.regrowPx, 67)
+  }
+})
+
+test("C3：贴边但内容有余量或需求未知，仍按实际越线判定；不抢 K12 的条带", () => {
+  const edge = m({ footerBottom: 208, clipBottom: 208, clipH: 87 })
+  for (const contentNeedPx of [undefined, null, Number.NaN, 86]) {
+    assert.equal(nextTrayApprovalClip(TRAY_APPROVAL_CLIP_OFF, { ...edge, contentNeedPx }).on, false)
+  }
+  const near = { ...edge, contentNeedPx: 87, clipBottom: 208.5, clipH: 87.5 }
+  assert.equal(nextTrayApprovalClip(TRAY_APPROVAL_CLIP_OFF, near).on, true)
+  assert.equal(nextTrayApprovalClip(TRAY_APPROVAL_CLIP_OFF, { ...near, clipBottom: 208.6 }).on, false)
+  assert.equal(nextTrayApprovalClip(TRAY_APPROVAL_CLIP_OFF, { ...near, clipH: 87.6 }).on, false)
+  const held = { ...edge, contentNeedPx: 87, stripHeldElsewhere: true, stripApplied: true }
+  assert.equal(nextTrayApprovalClip(TRAY_APPROVAL_CLIP_OFF, held).on, false)
+  assert.equal(nextTrayApprovalClip(TRAY_APPROVAL_CLIP_OFF, { ...edge, clipBottom: 207 }).on, true)
+})
+
 test("C1：量裁切外壳不量对话列——外壳底 185 与列底 201.5 结论不同", () => {
   const footerBottom = 199 // 卡在列内、但越过外壳裁切线
   assert.equal(nextTrayApprovalClip(TRAY_APPROVAL_CLIP_OFF, m({ footerBottom, clipBottom: 185, clipH: 64 })).on, true)

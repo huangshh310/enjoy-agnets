@@ -19,19 +19,16 @@ export const DEFAULT_REVIEW_OPTIONS: ReviewOptions = {
 }
 
 /** 审查作用域下拉选单配置列表 (对齐 Codex 审查作用域) */
-export const REVIEW_SCOPES: Array<{
-  id: ReviewScope
-  label: string
-  desc: string
-}> = [
-  { id: "last-turn", label: "上一轮", desc: "查看当前对话最新一轮 Agent 产生的改动" },
-  { id: "uncommitted", label: "未提交", desc: "查看工作区全部未提交的代码修改" },
-  { id: "unstaged", label: "未暂存", desc: "查看尚未加入暂存区的修改" },
-  { id: "staged", label: "已暂存", desc: "查看已经暂存就绪准备提交的代码" },
-  { id: "commits", label: "已提交", desc: "查看工作区线性的 Git 提交历史记录" },
-  { id: "branch", label: "分支", desc: "查看当前工作分支与基础分支的整体差异" },
-  { id: "checkpoints", label: "检查点", desc: "Agent 写盘快照，还原不移动当前分支" }
-]
+export const REVIEW_SCOPES = [
+  { id: "last-turn", label: "chat.reviewScopeLastTurn", desc: "chat.reviewScopeLastTurnDesc" },
+  { id: "session", label: "chat.reviewScopeSession", desc: "chat.reviewScopeSessionDesc" },
+  { id: "uncommitted", label: "chat.reviewScopeUncommitted", desc: "chat.reviewScopeUncommittedDesc" },
+  { id: "unstaged", label: "chat.reviewScopeUnstaged", desc: "chat.reviewScopeUnstagedDesc" },
+  { id: "staged", label: "chat.reviewScopeStaged", desc: "chat.reviewScopeStagedDesc" },
+  { id: "commits", label: "chat.reviewScopeCommits", desc: "chat.reviewScopeCommitsDesc" },
+  { id: "branch", label: "chat.reviewScopeBranch", desc: "chat.reviewScopeBranchDesc" },
+  { id: "checkpoints", label: "chat.reviewScopeCheckpoints", desc: "chat.reviewScopeCheckpointsDesc" }
+] as const satisfies readonly { id: ReviewScope; label: string; desc: string }[]
 
 /** Git 状态标记字母、色彩与语义类名 */
 export const STATUS_CONFIG: Record<
