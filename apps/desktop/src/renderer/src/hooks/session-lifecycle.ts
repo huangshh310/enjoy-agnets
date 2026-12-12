@@ -180,7 +180,7 @@ function switchForegroundSession(sessionId: string, title: string, parkIsStale: 
     nextSessionId: sessionId
   })
   leaving.setSession(sessionId, title, [...nextMessages])
-  if (nextMessages.length > 0) markSessionHistoryHydrated(sessionId)
+  if (nextMessages.length > 0) markSessionHistoryHydrated(sessionId, { source: "cached" })
   const next = useChatStore.getState()
   next.setRuntimeId(pickSessionRuntime(sessionId, next.sessionRuntimes, next.preferredRuntimeId))
   applyComposerModel(next, sessionId)

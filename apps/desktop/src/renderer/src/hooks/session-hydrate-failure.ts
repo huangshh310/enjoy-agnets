@@ -14,7 +14,7 @@ export function settleFailedSessionHydrate<E>(
 ): E {
   const current = isSessionHydrateCurrent(input.generation) && !input.stale?.()
   if (current && useChatStore.getState().sessionId === input.sessionId) {
-    markSessionHistoryHydrated(input.sessionId)
+    markSessionHistoryHydrated(input.sessionId, { source: "failed" })
   }
   return error
 }

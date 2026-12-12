@@ -3,6 +3,8 @@
  * 只留数组引用，不拷贝正文。库返回后内容变了再换，避免把整段 Markdown 重挂一遍。
  */
 
+import { recordedWrite } from "../lib/recorded-write.ts"
+
 const THREAD_PAINT_CACHE_LIMIT = 8
 
 export type ThreadPaintMessage = {
@@ -11,7 +13,7 @@ export type ThreadPaintMessage = {
   reasoning?: string
   streaming?: boolean
   thoughtSeconds?: number
-  tools?: ReadonlyArray<{ id?: string; state?: string }>
+  tools?: ReadonlyArray<{ id?: string; state?: string; name?: string; result?: unknown; errorText?: string }>
   assets?: ReadonlyArray<{ assetId?: string }>
 }
 
@@ -58,7 +60,27 @@ export function shouldReplaceThreadPaint(
   next: readonly ThreadPaintMessage[]
 ): boolean {
   if (current === next) return false
-  return threadPaintStamp(current) !== threadPaintStamp(next)
+  if (threadPaintStamp(current) !== threadPaintStamp(next)) return true
+  // A persisted write can gain, lose or change its diff without its ID or state changing.
+  // Do not serialize arbitrary tool output or hash entire patches on every switch.
+  for (let i = 0; i < next.length; i++) {
+    const a = current[i]?.tools
+    const b = next[i]?.tools
+    if (a === b) continue
+    if ((a?.length ?? 0) !== (b?.length ?? 0)) return true
+    for (let j = 0; j < (b?.length ?? 0); j++) {
+      const before = a?.[j]
+      const after = b?.[j]
+      if (!before || !after || before === after) continue
+      const left = recordedWrite(before)
+      const right = recordedWrite(after)
+      if (
+        left?.patch !== right?.patch || left?.path !== right?.path ||
+        left?.additions !== right?.additions || left?.deletions !== right?.deletions
+      ) return true
+    }
+  }
+  return false
 }
 
 export function threadPaintStamp(messages: readonly ThreadPaintMessage[]): string {
