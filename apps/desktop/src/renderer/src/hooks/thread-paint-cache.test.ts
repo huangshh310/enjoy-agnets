@@ -35,3 +35,20 @@ test("工具状态或正文变了才重挂", () => {
   assert.equal(shouldReplaceThreadPaint([], [{ id: "1", content: "hi" }]), true)
   assert.equal(shouldReplaceThreadPaint([], []), false)
 })
+
+test("工具 ID、状态不变也要刷新补录、变更和撤销的写盘差异；无关输出不重挂", () => {
+  const write = { path: "a.txt", diff: "--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-a\n+b", additions: 1, deletions: 1 }
+  const turn = (result: unknown, name = "edit_file") => [
+    { id: "m", tools: [{ id: "t", name, state: "output-available", result }] }
+  ]
+  assert.equal(shouldReplaceThreadPaint(turn({}), turn(write)), true)
+  assert.equal(shouldReplaceThreadPaint(turn(write), turn({ ...write })), false)
+  for (const change of [
+    { diff: write.diff.replace("+b", "+c") }, { path: "b.txt" }, { additions: 2 }, { deletions: 0 },
+    { success: false }, { decision: "cancelled" }, { diff: null }
+  ]) {
+    assert.equal(shouldReplaceThreadPaint(turn(write), turn({ ...write, ...change })), true)
+  }
+  assert.equal(shouldReplaceThreadPaint(turn(write, "write_file"), turn({})), true)
+  assert.equal(shouldReplaceThreadPaint(turn(write, "bash"), turn({ changed: true }, "bash")), false)
+})

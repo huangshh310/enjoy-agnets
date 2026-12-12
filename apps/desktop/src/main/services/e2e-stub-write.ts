@@ -1,8 +1,9 @@
 /**
  * stub 写盘片段：审批卡，或会话已放行时直接 tool-call + 落盘。
  */
-import { mkdir, writeFile } from "node:fs/promises"
+import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { dirname } from "node:path"
+import { diffTexts, toUnifiedDiff } from "@enjoy-agents/agent-core/diff"
 import { isE2eStub } from "./e2e-stub-gate.ts"
 import { resolveInsideWorkspace } from "./paths.ts"
 
@@ -94,6 +95,41 @@ export async function stubHtmlWriteParts(
       toolName: "write_file",
       input: STUB_HTML_INPUT,
       output: { ok: true, path: STUB_HTML_PATH }
+    }
+  ]
+}
+
+/** Opt-in fixture: write a seeded tracked file and return the production diff shape. */
+export async function stubRecordedReviewParts(
+  prompt: string,
+  toolCallId: string
+): Promise<Record<string, unknown>[] | null> {
+  const marker = /^fixture recorded-review (alpha|bravo)$/u.exec(prompt.trim())?.[1]
+  const root = process.env.ENJOY_E2E_WORKSPACE?.trim()
+  if (!isE2eStub() || process.env.ENJOY_E2E_RECORDED_REVIEW !== "1" || !marker || !root) {
+    return null
+  }
+  const path = "recorded-review.txt"
+  const abs = resolveInsideWorkspace(root, path)
+  const before = await readFile(abs, "utf8")
+  const content = `recorded-review-${marker}\n`
+  await writeFile(abs, content, "utf8")
+  const model = diffTexts(before, content, path)
+  const input = { path, content }
+  return [
+    { type: "tool-call", toolCallId, toolName: "write_file", input },
+    {
+      type: "tool-result",
+      toolCallId,
+      toolName: "write_file",
+      input,
+      output: {
+        ok: true,
+        path,
+        additions: model.additions,
+        deletions: model.deletions,
+        diff: toUnifiedDiff(model)
+      }
     }
   ]
 }
