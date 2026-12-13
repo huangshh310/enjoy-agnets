@@ -48,3 +48,13 @@ test("待验收闸不缩，先裁会话题", () => {
   // 窄顶栏只留当前阶段，非当前段走容器查询隐藏。
   assert.match(gate, /!active && "hidden @\[44rem\]\/header:inline"/)
 })
+
+
+test("项目、标签与操作同在 48px 顶栏；窗口标题栏与抽屉偏移不随标签移动", () => {
+  assert.match(header, /data-testid="chat-stage-header"[\s\S]*?h-12/)
+  assert.match(header, /<SessionTabStrip stacked=\{stackedTabs\} \/>/)
+  assert.ok(!stage.includes("<SessionTabStrip />"))
+  assert.match(header, /state\.workspaceId === workspaceId/)
+  assert.match(header, /hasProjectTabs && sessionId !== null/)
+  assert.match(header, /stackedTabs = hasProjectTabs && shortWindow/)
+})

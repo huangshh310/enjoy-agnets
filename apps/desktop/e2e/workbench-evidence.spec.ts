@@ -1,0 +1,210 @@
+/** 只拍隔离的 Electron 夹具。正常最小视口和放宽下限的压力视口不是同一种验收。 */
+import { execFileSync } from "node:child_process"
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { expect, test, type Locator, type Page } from "@playwright/test"
+import { closeForRelaunch, firstWindow, relaunchElectron } from "./approval-restart-helpers"
+import { forceTheme } from "./base-p0-1-launch"
+
+const output = join(process.cwd(), "test-results", "workbench-evidence")
+const wide = { width: 1100, height: 720, lang: "zh", theme: "light", mode: "normal-minimum" } as const
+const narrow = { width: 733, height: 480, lang: "en", theme: "dark", mode: "stub-stress" } as const
+type Fixture = typeof wide | typeof narrow
+const wideTitles = ["整理项目导航", "检查深色主题对比度", "优化工作台布局"]
+const narrowTitles = [
+  "Inspect workspace navigation with a long title", "Validate permissions in a long-running session",
+  "Keep the reference thread easy to find", "Review changes to the working tree",
+  "Trace composer focus on a tight layout", "Polish the session strip on a narrow desktop"
+]
+
+async function withWorkbench(
+  fixture: Fixture,
+  inspect: (page: Page) => Promise<void>,
+  beforePane?: (page: Page) => Promise<void>
+) {
+  const titles = fixture.lang === "zh" ? wideTitles : narrowTitles
+  const root = mkdtempSync(join(tmpdir(), "enjoy-workbench-"))
+  const profile = join(root, "profile")
+  mkdirSync(profile)
+  const app = await relaunchElectron({
+    ...process.env,
+    ENJOY_E2E_STUB: "1",
+    ENJOY_E2E_CHAT_READY: "key",
+    ENJOY_E2E_LANG: fixture.lang,
+    ENJOY_E2E_USERDATA: profile,
+    ENJOY_DEV_USERDATA: "",
+    ENJOY_E2E_WORKSPACE: join(root, "Orbit Studio"),
+    ENJOY_E2E_WORKSPACES: "1",
+    ENJOY_E2E_SESSION_COUNT: String(titles.length)
+  })
+  try {
+    const page = await firstWindow(app)
+    expect(await page.evaluate(() => window.enjoyE2eStub)).toBe(true)
+    await expect(page.getByTestId("chat-breadcrumb-project")).toHaveText("Orbit Studio")
+    // 先在完整的项目树里真实打开标签，随后把测试窗缩成压力视口。
+    await page.setViewportSize({ width: wide.width, height: wide.height })
+    await nameSessions(page, titles)
+    await page.setViewportSize({ width: fixture.width, height: fixture.height })
+    await forceTheme(page, fixture.theme)
+    await beforePane?.(page)
+    const expand = fixture.lang === "zh" ? "展开改动面板" : "Expand changes pane"
+    await page.locator(`header button[aria-label="${expand}"]`).click()
+    await page.mouse.move(1, 1)
+    const picker = page.getByTestId("workbench-picker")
+    await expect(picker).toBeInViewport()
+    await expect(picker.getByRole("button")).toHaveCount(6)
+    await inspect(page)
+  } finally {
+    await closeForRelaunch(app)
+    rmSync(root, { recursive: true, force: true })
+  }
+}
+
+/** 用正常的会话接口给测试数据命名，刷新后由产品自己加载，不改 DOM 文案。 */
+async function nameSessions(page: Page, titles: string[]) {
+  const rows = page.locator('[data-testid="sidebar-session-row"][data-session-surface="tree"]')
+  await expect(rows).toHaveCount(titles.length)
+  const ids = await rows.evaluateAll((items) => items.map((row) => row.getAttribute("data-session-id") ?? ""))
+  expect(ids.every(Boolean)).toBe(true)
+  expect(new Set(ids).size).toBe(titles.length)
+  const entries = ids.map((id, index) => ({ id, title: titles[index] }))
+  const workspaceId = await page.evaluate(async () => {
+    const workspaces = (await window.ide.workspace.list()) as Array<{ id: string; name: string }>
+    return workspaces.find(({ name }) => name === "Orbit Studio")?.id
+  })
+  if (!workspaceId) throw new Error("Missing fixture workspace")
+  const fixtureDraft = "保留测试会话"
+  await page.evaluate(async ({ entries, draft }) => {
+    for (const { id, title } of entries) {
+      await window.ide.session.rename({ sessionId: id, title })
+      // 只有标题的空会话仍会被清理；用真实落盘的草稿保留三个可切换样本。
+      window.ide.session.drafts.save({ sessionId: id, text: draft })
+    }
+  }, { entries, draft: fixtureDraft })
+  await expect.poll(() => page.evaluate((ids) => {
+    const drafts = window.ide.session.drafts.loadSync()
+    return ids.map((id) => drafts[id])
+  }, ids)).toEqual(titles.map(() => fixtureDraft))
+  const readTitles = () => page.evaluate(async ({ workspaceId, ids }) => {
+    const all = (await window.ide.session.list({ workspaceId })) as Array<{ id: string; title: string }>
+    return ids.map((id) => ({ id, title: all.find((row) => row.id === id)?.title }))
+  }, { workspaceId, ids })
+  await expect.poll(readTitles).toEqual(entries)
+  await page.reload()
+  await expect.poll(readTitles).toEqual(entries)
+  const tabs = page.getByTestId("session-tab")
+  // 用真实手势打开会话标签；按 ID 查找，不依赖更新时间导致的重排。
+  for (const { id, title } of entries) {
+    const scope = page.locator(`[data-session-id="${id}"]`)
+    const row = rows.and(scope)
+    await expect(row).toHaveAttribute("data-session-name", title)
+    const select = row.locator(":scope > button").first()
+    await expect(select).toContainText(title)
+    await select.click({ modifiers: [process.platform === "darwin" ? "Meta" : "Control"] })
+    await expect(page.getByTestId("chat-breadcrumb-title")).toHaveText(title)
+    await expect(row).toHaveAttribute("data-active", "true")
+    await expect(tabs.and(scope)).toHaveAttribute("data-active", "true")
+  }
+  await expect(tabs).toHaveCount(titles.length)
+  await expect(page.locator('[data-testid="session-tab"][data-active="true"]')).toHaveCount(1)
+  // 活跃标签就绪后清掉用于保留会话的夹具草稿，截图仍是空画布和空编辑器。
+  const composer = page.getByTestId("composer-input")
+  await expect(composer).toHaveValue(fixtureDraft)
+  await composer.fill("")
+  await expect(composer).toHaveValue("")
+}
+
+async function expectHeaderGeometry(page: Page, tabCount: number, stacked: boolean, drawer = false) {
+  const header = page.getByTestId("chat-stage-header")
+  const rail = header.getByTestId("session-tab-strip")
+  await expect(header).toHaveAttribute("data-tabs-layout", stacked ? "stacked" : "inline")
+  const active = rail.locator('[data-testid="session-tab"][data-active="true"]')
+  const toggle = header.getByTestId("right-pane-toggle")
+  await expect(rail.getByRole("tab")).toHaveCount(tabCount)
+  await expect(active).toBeInViewport({ ratio: 0.98 })
+  await expect(toggle).toBeInViewport({ ratio: 1 })
+  await expect(header.getByTestId("chat-breadcrumb-title")).toHaveCount(1)
+  const [h, a, t] = await Promise.all([header.boundingBox(), active.boundingBox(), toggle.boundingBox()])
+  if (!h || !a || !t) throw new Error("Missing header geometry")
+  expect(h.height).toBeCloseTo(48, 0)
+  if (stacked) {
+    const railBox = await rail.boundingBox()
+    if (!railBox) throw new Error("Missing stacked tabs geometry")
+    expect(Math.abs(railBox.y - h.y - h.height)).toBeLessThanOrEqual(1)
+    expect(railBox.height).toBeCloseTo(36, 0)
+  } else {
+    expect(Math.abs((a.y + a.height / 2) - (t.y + t.height / 2))).toBeLessThanOrEqual(2)
+  }
+  if (tabCount > 3) expect(await rail.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
+  if (drawer) {
+    const host = page.getByTestId("inspector-host")
+    await expect(host).toHaveAttribute("data-drawer", "open")
+    const drawerTop = await host.evaluate((el) => el.getBoundingClientRect().top)
+    expect(Math.abs(drawerTop - h.y - h.height)).toBeLessThanOrEqual(1)
+  }
+}
+
+async function capture(page: Page, fixture: Fixture, state: string, focus?: Locator) {
+  const { lang, theme, width, height } = fixture
+  const file = `${lang}-${theme}-${width}x${height}-${state}.png`
+  await page.evaluate(async () => { await document.fonts.ready })
+  expect(await page.evaluate(() => [innerWidth, innerHeight, document.documentElement.classList.contains("dark")]))
+    .toEqual([width, height, theme === "dark"])
+  if (focus) {
+    await expect(focus).toBeFocused()
+    await expect(focus).toHaveCSS("opacity", "1")
+    await expect(focus).toBeInViewport({ ratio: 1 })
+    expect(await focus.evaluate((el) => el.matches(":focus-visible"))).toBe(true)
+  }
+  await page.screenshot({ path: join(output, file), animations: "disabled", scale: "css" })
+  return { ...fixture, state, file }
+}
+
+test("工作台云端验收：中文项目和会话、英文深色键盘关闭与焦点返回", async () => {
+  test.skip(process.env.ENJOY_E2E_WORKBENCH_EVIDENCE !== "1", "Opt-in Workbench evidence only")
+  test.setTimeout(150_000)
+  const shots: Awaited<ReturnType<typeof capture>>[] = []
+  mkdirSync(output, { recursive: true })
+  await withWorkbench(wide, async (page) => {
+    await expect(page.getByTestId("sidebar-project-row")).toContainText("Orbit Studio")
+    await expect(page.locator('[data-session-surface="tree"][data-active="true"]')).toBeInViewport()
+    await expect(page.getByTestId("pane-pick-desktop")).toBeInViewport({ ratio: 1 })
+    await expectHeaderGeometry(page, wideTitles.length, false)
+    const title = page.getByTestId("chat-breadcrumb-title")
+    await expect(title).toHaveText(wideTitles[wideTitles.length - 1]!)
+    await expect.poll(() => title.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+    shots.push(await capture(page, wide, "project-picker"))
+  })
+  await withWorkbench(narrow, async (page) => {
+    await expectHeaderGeometry(page, narrowTitles.length, true, true)
+    const shell = page.getByTestId("right-pane-shell")
+    const context = shell.getByTestId("pane-pick-context")
+    await context.focus()
+    await page.keyboard.press("Enter")
+    const tab = shell.locator("button[data-pane-tab-id]").filter({ hasText: /^Context$/ })
+    await expect(tab).toBeFocused()
+    await page.keyboard.press("Tab")
+    const close = shell.getByRole("button", { name: "Close Context", exact: true })
+    shots.push(await capture(page, narrow, "close-focused", close))
+    await page.keyboard.press("Enter")
+    shots.push(await capture(page, narrow, "picker-return", context))
+  }, async (page) => {
+    const active = page.locator('[data-testid="session-tab"][data-active="true"]')
+    const id = await active.getAttribute("data-session-id")
+    if (!id) throw new Error("Missing active session before resizing")
+    await page.setViewportSize({ width: narrow.width, height: 601 })
+    await expectHeaderGeometry(page, narrowTitles.length, false)
+    await page.setViewportSize({ width: narrow.width, height: narrow.height })
+    await expectHeaderGeometry(page, narrowTitles.length, true)
+    await expect(active).toHaveAttribute("data-session-id", id)
+    shots.push(await capture(page, narrow, "chat-tabs"))
+  })
+  const manifest = {
+    checkout: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
+    platform: process.platform,
+    fixture: "Electron, isolated stub workspace and profile; CSS viewport sizes, not OS window frames",
+    shots
+  }
+  writeFileSync(join(output, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n")
+})

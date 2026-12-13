@@ -20,7 +20,7 @@ export function EmptySessionStart(props: {
   const error = useChatStore((state) => state.error)
 
   return (
-    <div className="flex w-full max-w-3xl flex-col items-center gap-4">
+    <div className="flex w-full max-w-3xl grow flex-col items-start gap-2 px-6">
       <AiChatEmptyState
         workspaceName={props.workspaceName}
         sessionTitle={props.sessionTitle}

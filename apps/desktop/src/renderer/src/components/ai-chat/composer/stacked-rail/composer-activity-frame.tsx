@@ -36,7 +36,8 @@ export function ComposerActivityFrame() {
           <ComposerLiveChanges />
         </div>
       )}
-      <div className={`${STACKED_FRAME_CLASS_NAME} isolate shrink-0`}>
+      {/* 空会话中队列的空包裹本身虽隐藏，仍使外框不匹配 :empty，留下两像素横线。 */}
+      <div className={`${STACKED_FRAME_CLASS_NAME} isolate shrink-0 [[data-empty-stage]_&]:has-[>div:only-child:empty]:hidden`}>
         <ComposerTaskStack />
         <ComposerContextRail />
         {pendingApproval && queueChipShown ? null : (

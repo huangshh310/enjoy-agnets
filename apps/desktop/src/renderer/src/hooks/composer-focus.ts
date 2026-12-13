@@ -52,20 +52,29 @@ export function shouldClaimComposerFocus(input: {
   activeIsComposer?: boolean
   activeIsTypingField?: boolean
   activeInDialog?: boolean
+  activeInKeyboardSessionRail?: boolean
 }): boolean {
   if (!isChatThreadPath(input.pathname)) return false
   if (input.activeIsComposer) return true
   if (input.activeIsTypingField) return false
-  if (input.activeInDialog) return false
+  if (input.activeInDialog || input.activeInKeyboardSessionRail) return false
   return true
 }
 
 export function canClaimComposerFocus(root: Document = document): boolean {
   const active = root.activeElement
+  const location = root.defaultView?.location
+  // Electron loadFile 首次打开尚无 hash，磁盘上的 index.html 不是路由。
+  const pathname = location?.protocol === "file:" ? "/" : location?.pathname ?? "/"
   return shouldClaimComposerFocus({
-    pathname: pathFromLocation(root.defaultView?.location.hash ?? "", root.defaultView?.location.pathname ?? "/"),
+    pathname: pathFromLocation(location?.hash ?? "", pathname),
     activeIsComposer: Boolean(active?.closest('[data-testid="composer-input"]')),
     activeIsTypingField: isProtectedTypingTarget(active),
+    // 切换和回灌都会请求焦点。仅在用户仍用键盘浏览会话标签时让位。
+    activeInKeyboardSessionRail: Boolean(
+      active?.closest('[data-testid="session-tab-strip"]:not([data-session-pointer])') &&
+      active.matches(":focus-visible")
+    ),
     activeInDialog: Boolean(active?.closest('[role="dialog"], [role="alertdialog"]'))
   })
 }

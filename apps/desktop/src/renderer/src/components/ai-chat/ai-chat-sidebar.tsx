@@ -56,7 +56,7 @@ export function AiChatSidebar({
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden px-2.5 py-2">
-      <div className="flex w-full shrink-0 flex-col gap-3">
+      <div className="flex w-full shrink-0 flex-col gap-2.5 border-b border-separator-border/60 pb-2">
         <SidebarHeader collapsed={collapsed} userName={userName} initials={initials} />
         <QuickSearch collapsed={collapsed} onExpand={onToggleCollapsed} />
         <nav className={cx("flex w-full flex-col gap-1", collapsed && "items-center")}>
@@ -93,7 +93,7 @@ export function AiChatSidebar({
         <div
           ref={sidebarScrollRef}
           data-testid="sidebar-session-scroll"
-          className="mt-3 flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-width:none]"
+          className="mt-1 flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto [scrollbar-width:none]"
         >
           <SidebarScrollProvider value={scrollContext}>
             <SidebarRepos
@@ -158,10 +158,10 @@ function QuickSearch({ collapsed, onExpand }: { collapsed: boolean; onExpand?: (
       }}
       className={cx(
         "flex cursor-pointer items-center bg-background-tertiary-default transition-[width,border-radius] duration-300 ease-in-out hover:bg-background-secondary-hover",
-        collapsed ? "size-9 justify-center rounded-2lg" : "w-full gap-2 rounded-full p-2"
+        collapsed ? "size-9 justify-center rounded-lg" : "h-8 w-full gap-2 rounded-lg px-2"
       )}
     >
-      <RiSearchLine className="size-5 shrink-0 text-foreground-icon-secondary" aria-hidden />
+      <RiSearchLine className="size-4 shrink-0 text-foreground-icon-secondary" aria-hidden />
       <Collapsible collapsed={collapsed} className="flex-1">
         <span className="flex-1 text-left text-body-medium whitespace-nowrap text-text-secondary">{t("common.quickSearch")}</span>
       </Collapsible>

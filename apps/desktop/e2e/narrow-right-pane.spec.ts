@@ -545,3 +545,159 @@ async function expectRecordedWrite(page: Page, marker: "alpha" | "bravo") {
   expect(await pre.textContent()).not.toMatch(otherAdded)
   await expect(pane.getByText("manual.txt", { exact: true })).toHaveCount(0)
 }
+
+test("工作台键盘打开工具后，Tab 到关闭按钮可见、可按，关闭后返回工作台", async () => {
+  test.setTimeout(90_000)
+  const workspace = mkdtempSync(join(tmpdir(), "enjoy-e2e-picker-ws-"))
+  const userData = mkdtempSync(join(tmpdir(), "enjoy-e2e-picker-ud-"))
+  const app = await relaunchElectron({
+    ...process.env,
+    ENJOY_E2E_STUB: "1",
+    ENJOY_E2E_LANG: "en",
+    ENJOY_E2E_CHAT_READY: "key",
+    ENJOY_E2E_WORKSPACE: workspace,
+    ENJOY_E2E_USERDATA: userData
+  })
+  try {
+    const page = await firstWindow(app)
+    await page.setViewportSize({ width: 733, height: 480 })
+    await page.locator(`header button[aria-label="${COPY.en.expand}"]`).click()
+    const shell = page.getByTestId("right-pane-shell")
+    const picker = shell.getByTestId("workbench-picker")
+    await expect(picker).toBeVisible()
+    await expect(picker.getByRole("button")).toHaveCount(6)
+    expect(await picker.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    const context = picker.getByRole("button", { name: "Context", exact: true })
+    const tab = shell.locator("button[data-pane-tab-id]").and(shell.getByRole("button", { name: "Context", exact: true }))
+    // 只定位一次起点；locator.press 会先聚焦，掩盖卸载后的焦点丢失。
+    await page.mouse.move(1, 1)
+    await context.focus()
+    await page.keyboard.press("Enter")
+    await expect(tab).toBeFocused()
+    const close = shell.getByRole("button", { name: "Close Context", exact: true })
+    await expect(close).toBeAttached()
+    // 不让 hover 兜底；Playwright 的 toBeVisible 本身无法识别 opacity: 0。
+    await page.keyboard.press("Tab")
+    await expect(close).toBeFocused()
+    await expect(close).toHaveCSS("opacity", "1")
+    await page.keyboard.press("Enter")
+    await expect(picker).toBeVisible()
+    await expect(context).toBeFocused()
+    await page.keyboard.press("Enter")
+    await expect(tab).toBeFocused()
+
+    // 关闭当前项后，焦点应落在仍选中的 Files 标签。
+    await shell.getByRole("button", { name: "Open a pane", exact: true }).click()
+    await page.getByRole("menuitem").filter({ has: page.getByText("Files", { exact: true }) }).click()
+    await expect(page.getByRole("menu")).toHaveCount(0)
+    const files = shell.locator("button[data-pane-tab-id]").and(shell.getByRole("button", { name: "Files", exact: true }))
+    await expect(files).toHaveAttribute("aria-current", "true")
+    await tab.click()
+    await expect(tab).toHaveAttribute("aria-current", "true")
+    await page.keyboard.press("Tab")
+    await expect(close).toBeFocused()
+    await page.keyboard.press("Enter")
+    await expect(files).toBeFocused()
+    await expect(files).toHaveAttribute("aria-current", "true")
+
+    // 收起整个抽屉不能把焦点送进仍挂在 DOM 的隐藏工具。
+    await page.keyboard.press("Escape")
+    const host = page.getByTestId("inspector-host")
+    await expect(host).toHaveAttribute("data-drawer", "closed")
+    await expect(host).toHaveAttribute("inert", "")
+    await expect.poll(() => host.evaluate((el) => el.contains(document.activeElement))).toBe(false)
+  } finally {
+    await closeForRelaunch(app)
+    rmSync(userData, { recursive: true, force: true })
+    rmSync(workspace, { recursive: true, force: true })
+  }
+})
+
+test("普通选择可临时往返，键盘关闭最后一枚后台标签不清空前台草稿", async () => {
+  const root = mkdtempSync(join(tmpdir(), "enjoy-session-rail-"))
+  const profile = join(root, "profile")
+  mkdirSync(profile)
+  const app = await relaunchElectron({
+    ...process.env,
+    ENJOY_E2E_STUB: "1",
+    ENJOY_E2E_CHAT_READY: "key",
+    ENJOY_E2E_LANG: "zh",
+    ENJOY_E2E_USERDATA: profile,
+    ENJOY_DEV_USERDATA: "",
+    ENJOY_E2E_WORKSPACE: join(root, "Orbit Studio"),
+    ENJOY_E2E_WORKSPACES: "1",
+    ENJOY_E2E_SESSION_COUNT: "2"
+  })
+  try {
+    const page = await firstWindow(app)
+    const rows = reviewSessionRows(page)
+    await expect(rows).toHaveCount(2)
+    await rows.evaluateAll(async (items) => {
+      for (const [index, row] of items.entries()) {
+        const sessionId = row.getAttribute("data-session-id")
+        if (!sessionId) throw new Error("Missing fixture session ID")
+        await window.ide.session.rename({ sessionId, title: "标签回归 " + index })
+        // 目标让测试会话在切走时保存，且不污染下面独立验证的输入框草稿。
+        await window.ide.session.patch({ id: sessionId, goal: "标签切换回归" })
+      }
+    })
+    await page.reload()
+    const rail = page.getByTestId("session-tab-strip")
+    const saved = rail.locator('[data-preview="false"]')
+    const preview = rail.locator('[data-preview="true"]')
+    await expect(saved).toHaveCount(1)
+    const id = await saved.getAttribute("data-session-id")
+    if (!id) throw new Error("Missing saved tab")
+    const other = rows.and(page.locator(`:not([data-session-id="${id}"])`))
+    await other.locator(":scope > button").first().click()
+    await expect(other).toHaveAttribute("data-active", "true")
+    await expect(preview).toHaveAttribute("data-active", "true")
+    const breadcrumb = page.getByTestId("chat-breadcrumb-title")
+    const title = await other.getAttribute("data-session-name")
+    if (!title) throw new Error("Missing foreground title")
+    await expect(breadcrumb).toHaveText(title)
+    await expect(preview.getByRole("tab")).toHaveText(title)
+    const savedTab = saved.getByRole("tab")
+    const previewTab = preview.getByRole("tab")
+    const composer = page.getByTestId("composer-input")
+    await previewTab.focus()
+    await page.keyboard.press("ArrowLeft")
+    await expect(savedTab).toBeFocused()
+    await page.keyboard.press("Enter")
+    await expect(saved).toHaveAttribute("data-active", "true")
+    await expect(savedTab).toBeFocused()
+    await expect(preview).toHaveAttribute("data-session-id", (await other.getAttribute("data-session-id")) ?? "")
+    await expect(preview).toHaveAttribute("data-active", "false")
+    await page.keyboard.press("ArrowRight")
+    await expect(previewTab).toBeFocused()
+    await page.keyboard.press("Space")
+    await expect(other).toHaveAttribute("data-active", "true")
+    await expect(previewTab).toBeFocused()
+    await page.keyboard.press("ArrowLeft")
+    await expect(savedTab).toBeFocused()
+    await savedTab.click()
+    await expect(saved).toHaveAttribute("data-active", "true")
+    await expect(composer).toBeFocused()
+    await page.keyboard.type("x")
+    await expect(composer).toHaveValue("x")
+    await composer.fill("")
+    await previewTab.click()
+    await expect(other).toHaveAttribute("data-active", "true")
+    await expect(composer).toBeFocused()
+    await composer.fill("切换后留在当前对话")
+    await saved.getByRole("tab").focus()
+    await page.keyboard.press("Tab")
+    const close = saved.getByTestId("session-tab-close")
+    await expect(close).toBeFocused()
+    await expect(close).toHaveCSS("opacity", "1")
+    await page.keyboard.press("Enter")
+    await expect(rail).toHaveCount(0)
+    await expect(breadcrumb).toHaveText(title)
+    await expect(composer).toBeFocused()
+    await page.keyboard.type("!")
+    await expect(composer).toHaveValue("切换后留在当前对话!")
+  } finally {
+    await closeForRelaunch(app)
+    rmSync(root, { recursive: true, force: true })
+  }
+})

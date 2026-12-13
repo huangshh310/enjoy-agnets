@@ -32,7 +32,6 @@ import { KanbanBoard } from "@renderer/components/kanban/kanban-board"
 import { AutomationsPage } from "@renderer/components/automations/automations-page"
 import { AttentionNeedsBar } from "@renderer/components/ai-chat/attention/attention-strip"
 import { ChatStageHeader } from "./chat-stage-header"
-import { SessionTabStrip } from "@renderer/components/ai-chat/session-tabs/session-tab-strip"
 import { useTaskbarTitle } from "./use-taskbar-title"
 import { EmptySessionStart } from "./empty-session-start"
 import { EmptyStatePills } from "@renderer/components/ai-chat/empty-state/empty-state-pills"
@@ -87,7 +86,7 @@ export function ChatStage() {
     <main
       data-chat-stage="true"
       data-chat-surface={surface}
-      className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-3xl bg-background-primary-default shadow-card"
+      className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-3xl bg-background-primary-default shadow-card [[data-skin=classic]_&]:rounded-xl [[data-skin=classic]_&]:shadow-none! [[data-skin=classic]_&]:inset-ring [[data-skin=classic]_&]:inset-ring-separator-border"
     >
       <ShortcutSheet />
       {showNoProject ? (
@@ -219,9 +218,9 @@ function ChatThreadBody(props: {
           })
         }}
       />
-      <SessionTabStrip />
       <AttentionNeedsBar />
       <div
+        data-empty-stage={props.empty || undefined}
         className={
           props.empty
             ? // 空会话：问候 + 红卡在上段自己滚，Composer 永远整块露出（luna #150 733×480：还稿后第二行被压到底下）。
@@ -230,19 +229,19 @@ function ChatThreadBody(props: {
         }
       >
         {props.empty ? (
-          // col-reverse：内容贴底（贴 Composer），放不下时滚动原点也在底部，红卡先露、问候往上滚。
+          // col-reverse：工具行与红卡贴底（贴 Composer），放不下时滚动原点也在底部，红卡先露、问候往上滚。
           <div
             data-testid="empty-start-upper"
-            className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto px-6 pt-8 [@media(max-height:560px)]:pt-3"
+            className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto pt-8 [@media(max-height:560px)]:pt-3"
           >
             {/* E1：首字前失败回滚后会话又是空的（落地页），排队区连同暂停说明行也要紧贴输入框上方（col-reverse 的第一个子元素在最下面）。
-                -mx-6 抵掉本列的 px-6，与下面 max-w-3xl 的输入框同宽。 */}
-            <div className="-mx-6 flex justify-center">
+                和下面 max-w-3xl 的输入框同宽。 */}
+            <div className="flex justify-center">
               <div className="w-full max-w-3xl">
                 <QueuedFollowups placement="dock" />
               </div>
             </div>
-            <div className="flex w-full flex-col items-center">
+            <div className="flex w-full grow shrink-0 flex-col items-center">
             <EmptySessionStart
               workspaceName={props.workspaceName}
               sessionTitle={props.sessionTitle}
@@ -312,8 +311,8 @@ function ChatThreadBody(props: {
           <div
             data-testid="empty-start-lower"
             className={cx(
-              "flex min-h-0 flex-col items-center justify-start overflow-hidden px-6 [@media(max-height:560px)]:hidden",
-              emptyHasBanner ? "flex-none pt-1 pb-3" : "flex-1 pb-8"
+              "flex min-h-0 flex-col items-center justify-start overflow-y-auto [@media(max-height:560px)]:hidden",
+              emptyHasBanner ? "max-h-10 shrink-0 pb-1" : "max-h-20 shrink-0 pb-2"
             )}
           >
             <EmptyStatePills

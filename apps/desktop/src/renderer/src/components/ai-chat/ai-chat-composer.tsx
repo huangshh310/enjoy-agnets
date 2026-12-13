@@ -56,6 +56,8 @@ export function AiChatComposer({
   const t = useT()
   useFollowupAutostart()
   const [isFocused, setIsFocused] = useState(false)
+  // 仅初始自动聚焦用单线。键盘进入或首次操作后，恢复原有的双像素焦点环。
+  const [quietAutoFocus, setQuietAutoFocus] = useState(autoFocus)
   const [isDragging, setIsDragging] = useState(false)
   const [voiceOpen, setVoiceOpen] = useState(false)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
@@ -93,16 +95,9 @@ export function AiChatComposer({
       const end = textarea.value.length
       textarea.setSelectionRange(end, end)
     })
-    if (autoFocus) {
-      const textarea = textareaRef.current
-      if (textarea && document.activeElement !== textarea) {
-        textarea.focus()
-        const end = textarea.value.length
-        textarea.setSelectionRange(end, end)
-      }
-    } else {
-      queueComposerFocus()
-    }
+    // 在首帧同步聚焦，避免原生 autoFocus 在焦点保护判断之前抢走标签键盘导航。
+    if (autoFocus) setQuietAutoFocus(true)
+    if (document.activeElement !== textareaRef.current) queueComposerFocus()
     return unregister
   }, [autoFocus, previewOpen])
 
@@ -213,6 +208,8 @@ export function AiChatComposer({
           className="w-full min-w-0"
         >
           <div
+          onKeyDownCapture={() => setQuietAutoFocus(false)}
+          onPointerDownCapture={() => setQuietAutoFocus(false)}
           onDragOver={handleDragOver}
           onDragEnter={handleDragOver}
           onDragLeave={handleDragLeave}
@@ -225,11 +222,13 @@ export function AiChatComposer({
             "shadow-card backdrop-blur-md transition-all duration-300 ease-out",
             "hover:border-border-button-hover hover:shadow-dropdown",
             isFocused && "border-border-focus-ring ring-1 ring-border-focus-ring shadow-[0_4px_24px_-2px_rgba(59,130,246,0.16)] dark:shadow-[0_4px_28px_-2px_rgba(59,130,246,0.22)]",
+            "[[data-skin=classic]_[data-empty-stage]_&]:rounded-2xl [[data-skin=classic]_[data-empty-stage]_&]:shadow-none!",
+            quietAutoFocus && isFocused && !isDragging && "[[data-skin=classic]_[data-empty-stage]_&]:ring-0",
             isDragging && "scale-[1.008] border-accent-500 ring-2 ring-accent-500/25"
           )}
         >
           {isDragging ? (
-            <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-3xl border-2 border-dashed border-accent-500 bg-background-primary-default/90 backdrop-blur-xs animate-in fade-in-50 zoom-in-95 duration-200">
+            <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-3xl [[data-skin=classic]_[data-empty-stage]_&]:rounded-2xl border-2 border-dashed border-accent-500 bg-background-primary-default/90 backdrop-blur-xs animate-in fade-in-50 zoom-in-95 duration-200">
               <p className="text-body-medium font-medium text-accent-500">{t("chat.dropAttach")}</p>
             </div>
           ) : null}
@@ -260,11 +259,13 @@ export function AiChatComposer({
               onSteer={onSteer}
               onStop={onStop}
               running={running}
-              autoFocus={autoFocus}
               textareaRef={textareaRef}
               onPaste={handlePaste}
               onFocus={() => setIsFocused(true)}
-              onBlur={() => setIsFocused(false)}
+              onBlur={() => {
+                setIsFocused(false)
+                setQuietAutoFocus(false)
+              }}
             />
           )}
           <ExploreCapabilityRail />

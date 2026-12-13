@@ -481,12 +481,10 @@ function checks(ctx: Ctx): Check[] {
   const explore = lightDark(pick(tog, /"(bg-accent-500\/15 font-medium text-accent-\d+ dark:text-accent-\d+[^"]*)"/, "探索选中")[1]!, "text")
   add("P2-7", "输入框·「探索」选中字", TEXT, col(ctx, "main", dark ? explore.dark : explore.light), stack(ctx, "main", composer, "accent-500/15"))
 
-  // 新会话空态标题里的工作区名（大字，但按 4.5 算）
+  // 新会话空态标题里的工作区名（18px，按正文 4.5 算）
   const hero = src("components/ai-chat/empty-state/empty-state-header.tsx")
-  const heroCls = pick(hero, /<span className="(text-accent-\d+[^"]*)">\{place\}/, "空态标题工作区名")[1]!
-  const heroTok = lightDark(heroCls, "text")
-  // text-title-1-bold = 24px / 700，WCAG 算大字（门槛 3）。亮色仍按 4.5 卡（luna：琥珀亮色 2.15）；暗色 500 不变，按大字 3 算。
-  add("P2-8", `新会话标题·工作区名（${dark ? "暗·大字 3" : "亮·按 4.5"}）`, dark ? GRAPHIC : TEXT, col(ctx, "main", dark ? heroTok.dark : heroTok.light), surface(ctx, "main"))
+  const heroToken = pick(hero, /<h1 [^>]*className="[^"]*?text-(text-primary)\b/, "空态标题工作区名")[1]!
+  add("P2-8", "新会话标题·工作区名", TEXT, col(ctx, "main", heroToken), surface(ctx, "main"))
 
   // P3-8 glass 次级字回到中性灰（经典 secondary/tertiary 已在 P2-5 按 TEXT 卡）
   if (ctx.skin === "glass") {

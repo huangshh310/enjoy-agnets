@@ -1,5 +1,5 @@
 /**
- * 空态问候：工作区名走强调色。「N 项」芯片在元数据条，不跟标题抢行。
+ * 空态问候：项目名随正文走中性色。「N 项」芯片在元数据条，不跟标题抢行。
  */
 import { RiGitBranchLine } from "@remixicon/react"
 import { cx } from "@/utils/cx"
@@ -26,15 +26,14 @@ export function EmptyStateHeader({
   const spoken = tabsEmpty ?? (place ? t("chat.emptyAskTitle", { name: place }) : t("chat.emptyAskFallback"))
 
   return (
-    <div className={cx("flex flex-col items-center text-center select-none", className)}>
-      <h1 aria-label={spoken} className="text-title-1-bold text-text-primary">
+    <div className={cx("my-auto min-w-0 max-w-full text-center select-none", className)}>
+      <h1 aria-label={spoken} className="line-clamp-2 text-title-3-medium text-text-primary [overflow-wrap:anywhere]" title={spoken}>
         {tabsEmpty ? (
           tabsEmpty
         ) : place ? (
           <>
             {t("chat.emptyAskLead")}
-            {/* 亮色 500 在琥珀 / 绿只有 2.15 / 2.54，换 700；暗色 500 在深底上够亮，不变 */}
-            <span className="text-accent-700 dark:text-accent-500">{place}</span>
+            {place}
             {t("chat.emptyAskTail")}
           </>
         ) : (
@@ -53,7 +52,7 @@ export function EmptyStateChangesChip({ count }: { count: number }) {
     <button
       type="button"
       onClick={() => expandInspector()}
-      className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-caption-2-medium text-text-secondary outline-none hover:bg-background-primary-default hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+      className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-caption-2-medium text-text-secondary outline-none hover:bg-background-secondary-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
     >
       <RiGitBranchLine className="size-3 text-accent-500" aria-hidden />
       {t("chat.emptyChangesChip", { count })}

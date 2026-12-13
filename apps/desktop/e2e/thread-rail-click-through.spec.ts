@@ -166,21 +166,16 @@ test("刻度本身仍可用：真实鼠标悬停出预览卡，点击滚到对�
     await expect(window.locator('[data-testid="thread-preview-rail"]')).toBeVisible()
     await window.waitForTimeout(800)
     // 前提：第一句已经滚出可视区，否则测不出「点刻度滚过去」。贴底滚动可能还没落定，先滚到最后一句再等。
-    const last = window.locator("[data-thread-message]").last()
-    await last.scrollIntoViewIfNeeded()
-    await window.evaluate(() => {
-      const scrollers = [...document.querySelectorAll("*")].filter((node) => {
-        if (!(node instanceof HTMLElement)) return false
-        const style = getComputedStyle(node)
-        const oy = style.overflowY
-        return (oy === "auto" || oy === "scroll" || oy === "overlay") && node.scrollHeight > node.clientHeight + 40
-      }) as HTMLElement[]
-      for (const node of scrollers) node.scrollTop = node.scrollHeight
+    // StickToBottom.Content 的外层 div 就是传给 Virtua 的 scrollRef，不要滚动侧栏或消息内的代码块。
+    const scroller = window.locator("[data-thread-root] > [role=log] > div:has(#thread-turn-end)")
+    await expect(scroller).toHaveCount(1)
+    await scroller.evaluate((el) => {
+      el.scrollTop = el.scrollHeight
     })
-    // 没挂载（被 virtua 卸掉）也算不在可视区。
+    // 没挂载（被 virtua 卸掉）也算不在可视区，但必须确实已滚动。
     await expect
-      .poll(() => inViewport(window, firstSelector), { timeout: 8_000, message: "first message should start offscreen" })
-      .toBe(false)
+      .poll(() => threadPosition(scroller, firstSelector), { timeout: 8_000, message: "first message should start offscreen" })
+      .toMatchObject({ scrolled: true, visible: false })
 
     const tick = ticks.first()
     expect(await hitsSelf(tick), "tick: elementFromPoint not the tick").toBe(true)
@@ -191,9 +186,26 @@ test("刻度本身仍可用：真实鼠标悬停出预览卡，点击滚到对�
     await expect(card).toContainText("刻度一号")
     await snap(window, "1100x720-rail-tick-hover")
 
-    await window.mouse.click(t.x + t.width / 2, t.y + t.height / 2)
+    // 预览展开后重新量中心，只点一次。记录真实事件落点，把「没点中」和「点中但没滚到」分开。
+    expect(await threadPosition(scroller, firstSelector), "hover alone should not scroll").toMatchObject({ visible: false })
+    const click = await tick.evaluateHandle((el) => {
+      const result = { trusted: false, hitTick: false, target: "no click" }
+      document.addEventListener("click", (event) => {
+        result.trusted = event.isTrusted
+        result.hitTick = event.composedPath().includes(el)
+        result.target = event.target instanceof Element ? event.target.outerHTML.slice(0, 160) : "unknown"
+      }, { capture: true, once: true })
+      return result
+    })
+    await clickCenter(window, tick)
+    const delivery = await click.jsonValue()
+    await click.dispose()
+    expect(delivery, `physical click should reach the hovered tick: ${delivery.target}`).toMatchObject({ trusted: true, hitTick: true })
     await expect
-      .poll(() => inViewport(window, firstSelector), { timeout: 8_000, message: "clicked tick should scroll to the first message" })
+      .poll(async () => {
+        const position = await threadPosition(scroller, firstSelector)
+        return position.visible || position
+      }, { timeout: 8_000, message: "clicked tick should scroll to the first message" })
       .toBe(true)
     await expect(tick).toHaveAttribute("aria-current", "location")
     await snap(window, "1100x720-rail-tick-click-scrolled")
@@ -206,15 +218,18 @@ test("刻度本身仍可用：真实鼠标悬停出预览卡，点击滚到对�
   }
 })
 
-/** 按选择器找（不等待）：没挂载 → false；挂着则至少露出 min(40, 半高) 才算在可视区。 */
-async function inViewport(window: Page, selector: string): Promise<boolean> {
-  return window.evaluate((sel) => {
-    const el = document.querySelector(sel)
-    if (!el) return false
-    const r = el.getBoundingClientRect()
-    const top = Math.max(r.top, 0)
-    const bottom = Math.min(r.bottom, globalThis.innerHeight)
-    return bottom - top > Math.min(40, r.height / 2)
+/** 只算线程滚动视口内露出的部分；失败时保留滚动位置和挂载状态，区分虚拟行缺失与位置错误。 */
+async function threadPosition(scroller: Locator, selector: string) {
+  return scroller.evaluate((el, sel) => {
+    const { scrollTop, clientHeight, scrollHeight } = el
+    const viewport = el.getBoundingClientRect()
+    const row = el.querySelector(sel)?.getBoundingClientRect()
+    const metrics = { scrollTop, clientHeight, scrollHeight, scrolled: scrollTop > 0 }
+    if (!row) return { ...metrics, mounted: false, visible: false }
+    const top = Math.max(row.top, viewport.top, 0)
+    const bottom = Math.min(row.bottom, viewport.bottom, globalThis.innerHeight)
+    const visible = bottom - top > Math.min(40, row.height / 2)
+    return { ...metrics, mounted: true, rowTop: row.top - viewport.top, rowHeight: row.height, visible }
   }, selector)
 }
 

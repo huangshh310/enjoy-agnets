@@ -11,7 +11,7 @@ import {
 } from "@remixicon/react"
 import { resolveKeybindings, type KeybindingCommand, type KeybindingRule } from "@enjoy-agents/ipc-contract"
 import { chordGlyphs } from "@renderer/components/settings/keybindings/keybinding-format"
-import type { RightPaneKind } from "./right-pane.types"
+import { RIGHT_PANE_KINDS, type RightPaneKind } from "./right-pane.types"
 import type { TranslateFn } from "@renderer/i18n"
 
 
@@ -32,25 +32,28 @@ const PANE_COMMAND: Record<RightPaneKind, KeybindingCommand> = {
   files: "pane.files"
 }
 
-const PANE_TOOL_DEFS = [
-  { kind: "context" as const, icon: RiDashboardLine, label: "chat.paneContext", hint: "chat.paneContextHint" },
-  { kind: "review" as const, icon: RiCodeBlock, label: "chat.paneReview", hint: "chat.paneReviewHint" },
-  { kind: "terminal" as const, icon: RiTerminalBoxLine, label: "chat.paneTerminal", hint: "chat.paneTerminalHint" },
-  { kind: "browser" as const, icon: RiGlobalLine, label: "chat.paneBrowser", hint: "chat.paneBrowserHint" },
-  { kind: "desktop" as const, icon: RiComputerLine, label: "chat.paneDesktop", hint: "chat.paneDesktopHint" },
-  { kind: "files" as const, icon: RiFileList2Line, label: "chat.paneFiles", hint: "chat.paneFilesHint" }
-]
+const PANE_TOOL_DEFS = {
+  context: { icon: RiDashboardLine, label: "chat.paneContext", hint: "chat.paneContextHint" },
+  review: { icon: RiCodeBlock, label: "chat.paneReview", hint: "chat.paneReviewHint" },
+  terminal: { icon: RiTerminalBoxLine, label: "chat.paneTerminal", hint: "chat.paneTerminalHint" },
+  browser: { icon: RiGlobalLine, label: "chat.paneBrowser", hint: "chat.paneBrowserHint" },
+  desktop: { icon: RiComputerLine, label: "chat.paneDesktop", hint: "chat.paneDesktopHint" },
+  files: { icon: RiFileList2Line, label: "chat.paneFiles", hint: "chat.paneFilesHint" }
+} satisfies Record<RightPaneKind, { icon: RightPaneToolDef["icon"]; label: Parameters<TranslateFn>[0]; hint: Parameters<TranslateFn>[0] }>
 
 /** 右栏上的按键提示跟解析结果走，改了设置页这里一起变。 */
 export function getRightPaneTools(t: TranslateFn, userRules: readonly KeybindingRule[] = []): RightPaneToolDef[] {
   const resolved = resolveKeybindings(userRules)
-  return PANE_TOOL_DEFS.map((item) => ({
-    kind: item.kind,
-    shortcut: paneChordLabel(resolved, PANE_COMMAND[item.kind]),
-    icon: item.icon,
-    label: t(item.label),
-    hint: t(item.hint)
-  }))
+  return RIGHT_PANE_KINDS.map((kind) => {
+    const { icon, label, hint } = PANE_TOOL_DEFS[kind]
+    return {
+      kind,
+      shortcut: paneChordLabel(resolved, PANE_COMMAND[kind]),
+      icon,
+      label: t(label),
+      hint: t(hint)
+    }
+  })
 }
 
 function paneChordLabel(
