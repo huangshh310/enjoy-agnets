@@ -41,6 +41,7 @@ async function withWorkbench(
   try {
     const page = await firstWindow(app)
     expect(await page.evaluate(() => window.enjoyE2eStub)).toBe(true)
+    await page.emulateMedia({ reducedMotion: "no-preference" })
     await expect(page.getByTestId("chat-breadcrumb-project")).toHaveText("Orbit Studio")
     // 先在完整的项目树里真实打开标签，随后把测试窗缩成压力视口。
     await page.setViewportSize({ width: wide.width, height: wide.height })
@@ -149,6 +150,10 @@ async function capture(page: Page, fixture: Fixture, state: string, focus?: Loca
   const { lang, theme, width, height } = fixture
   const file = `${lang}-${theme}-${width}x${height}-${state}.png`
   await page.evaluate(async () => { await document.fonts.ready })
+  if (state === "project-picker" || state === "sidebar-overlay") {
+    // 等选中后滚动定位提示结束再截常态；保留实际键盘焦点环和产品的减少动态效果设置。
+    await expect(page.locator('[data-session-scroll-flash="true"]')).toHaveCount(0)
+  }
   expect(await page.evaluate(() => [innerWidth, innerHeight, document.documentElement.classList.contains("dark")]))
     .toEqual([width, height, theme === "dark"])
   if (focus) {
@@ -159,6 +164,60 @@ async function capture(page: Page, fixture: Fixture, state: string, focus?: Loca
   }
   await page.screenshot({ path: join(output, file), animations: "disabled", scale: "css" })
   return { ...fixture, state, file }
+}
+
+async function exerciseDockedSidebar(page: Page) {
+  const toolbar = page.getByTestId("sidebar-command-bar")
+  const search = toolbar.getByTestId("sidebar-quick-search")
+  const board = toolbar.getByTestId("sidebar-kanban")
+  const automation = toolbar.getByTestId("sidebar-automations")
+  const [s, b, a] = await Promise.all([search.boundingBox(), board.boundingBox(), automation.boundingBox()])
+  if (!s || !b || !a) throw new Error("Missing sidebar command targets")
+  expect(Math.abs(s.y - b.y)).toBeLessThanOrEqual(1)
+  expect(Math.abs(b.y - a.y)).toBeLessThanOrEqual(1)
+  expect(s.x + s.width).toBeLessThanOrEqual(b.x)
+  expect(b.x + b.width).toBeLessThanOrEqual(a.x)
+  await search.click()
+  const dialog = page.getByRole("dialog").filter({ has: page.getByRole("combobox") })
+  await expect(dialog).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(dialog).toHaveCount(0)
+  const row = page.locator('[data-session-surface="tree"][data-active="true"]')
+  const menu = row.getByTestId("session-row-menu")
+  await row.locator(":scope > button").first().focus()
+  await page.keyboard.press("Tab")
+  await expect(menu).toBeFocused()
+  await expect(menu).toHaveCSS("opacity", "1")
+}
+
+async function exerciseSidebarOverlay(page: Page, takeScreenshot: () => Promise<void>) {
+  const nav = page.getByTestId("nav-card")
+  const toggle = page.getByTestId("sidebar-toggle")
+  const composer = page.getByTestId("composer-input")
+  const before = await composer.boundingBox()
+  if (!before) throw new Error("Missing chat area before opening navigation")
+  await expect(nav).toHaveAttribute("data-collapsed", "true")
+  await toggle.focus()
+  await page.keyboard.press("Enter")
+  await expect(nav).toHaveAttribute("data-overlay", "true")
+  await expect.poll(() => nav.getByTestId("sidebar-command-bar").evaluate((el) =>
+    el.contains(document.activeElement)
+  )).toBe(true)
+  expect((await composer.boundingBox())?.width).toBeCloseTo(before.width, 0)
+  await page.mouse.move(1, 1)
+  await takeScreenshot()
+  await page.keyboard.press("Escape")
+  await expect(nav).toHaveAttribute("data-overlay", "false")
+  await expect(toggle).toBeFocused()
+  for (const [id, target] of [["sidebar-kanban", "kanban-board"], ["sidebar-automations", "page-automations"]]) {
+    await toggle.click()
+    await expect(nav).toHaveAttribute("data-overlay", "true")
+    await nav.getByTestId(id).click()
+    await expect(page.getByTestId(target)).toBeVisible()
+    await expect(nav).toHaveAttribute("data-overlay", "false")
+    await page.getByTestId("rail-chat").click()
+    await expect(composer).toBeVisible()
+  }
 }
 
 test("工作台云端验收：中文项目和会话、英文深色键盘关闭与焦点返回", async () => {
@@ -175,6 +234,7 @@ test("工作台云端验收：中文项目和会话、英文深色键盘关闭�
     await expect(title).toHaveText(wideTitles[wideTitles.length - 1]!)
     await expect.poll(() => title.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
     shots.push(await capture(page, wide, "project-picker"))
+    await exerciseDockedSidebar(page)
   })
   await withWorkbench(narrow, async (page) => {
     await expectHeaderGeometry(page, narrowTitles.length, true, true)
@@ -199,6 +259,10 @@ test("工作台云端验收：中文项目和会话、英文深色键盘关闭�
     await expectHeaderGeometry(page, narrowTitles.length, true)
     await expect(active).toHaveAttribute("data-session-id", id)
     shots.push(await capture(page, narrow, "chat-tabs"))
+    await exerciseSidebarOverlay(page, async () => {
+      shots.push(await capture(page, narrow, "sidebar-overlay"))
+    })
+    await expect(active).toHaveAttribute("data-session-id", id)
   })
   const manifest = {
     checkout: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),

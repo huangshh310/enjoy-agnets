@@ -28,6 +28,7 @@ export function SidebarSessionRow({
   workflowStatus = null,
   changesSummary = null,
   className,
+  showTimestamp = true,
   nameClassName = "text-caption-2-medium",
   surface = "tree"
 }: SidebarSessionRowProps) {
@@ -35,6 +36,9 @@ export function SidebarSessionRow({
   const activity = useSessionActivity(sessionId)
   const statusMeta = getWorkflowStatusMeta(workflowStatus)
   const label = displaySessionTitle(name, t("chat.newAgent"))
+  const time = Number.isFinite(updatedAt) && updatedAt > 0 ? formatTime(updatedAt) : ""
+  const tabHint = t("chat.workbenchOpenTabHint", { mod: isApplePlatform() ? "⌘" : "Ctrl" })
+  const rowTitle = [label, time, tabHint].filter(Boolean).join(" · ")
 
   return (
     <div
@@ -46,18 +50,15 @@ export function SidebarSessionRow({
       className={cx(
         "group/session relative flex h-7 w-full min-w-0 items-center rounded-md",
         active
-          ? "bg-background-secondary-hover text-text-primary"
+          ? "bg-background-tertiary-default text-text-primary"
           : "text-text-secondary hover:bg-background-secondary-hover hover:text-text-primary",
         className
       )}
     >
-      {active ? (
-        <span aria-hidden className="pointer-events-none absolute inset-y-1.5 left-0 z-20 w-0.5 rounded-full bg-accent-500" />
-      ) : null}
       <button
         type="button"
         onClick={onSelect}
-        title={`${label} · ${t("chat.workbenchOpenTabHint", { mod: isApplePlatform() ? "⌘" : "Ctrl" })}`}
+        title={rowTitle}
         aria-current={active ? "true" : undefined}
         className={cx(
           "relative flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 overflow-hidden rounded-md px-1.5 py-0.5 text-left focus-ring focus-visible:z-10 focus-visible:ring-inset focus-visible:ring-offset-0",
@@ -65,7 +66,9 @@ export function SidebarSessionRow({
           "group-hover/session:pr-7 group-focus-within/session:pr-7 group-has-[[data-state=open]]/session:pr-7"
         )}
       >
-        <SessionAgentMark sessionId={sessionId} />
+        <span className={cx("shrink-0", !active && "grayscale group-hover/session:grayscale-0 group-focus-within/session:grayscale-0")}>
+          <SessionAgentMark sessionId={sessionId} size={13} />
+        </span>
         <SessionRowIdentity label={label} nameClassName={nameClassName} />
         {flagged ? (
           <span title={t("chat.workbenchFlagged")} className="flex shrink-0 items-center">
@@ -93,8 +96,7 @@ export function SidebarSessionRow({
           waitingLabel={activity.waitingReview ? t("chat.workbenchWaiting") : null}
           runningLabel={t("chat.workbenchRunning")}
           failedLabel={activity.failed ? t("attention.kind.error") : null}
-          updatedAt={updatedAt}
-          formatTime={formatTime}
+          time={showTimestamp ? time : ""}
         />
       </button>
       <SessionRowMenu
@@ -128,15 +130,13 @@ function SessionRowMeta({
   waitingLabel,
   runningLabel,
   failedLabel,
-  updatedAt,
-  formatTime
+  time
 }: {
   running: boolean
   waitingLabel: string | null
   runningLabel: string
   failedLabel: string | null
-  updatedAt: number
-  formatTime: (timestamp: number) => string
+  time: string
 }) {
   const hideTime = "group-hover/session:hidden group-focus-within/session:hidden group-has-[[data-state=open]]/session:hidden"
   if (waitingLabel) {
@@ -168,7 +168,7 @@ function SessionRowMeta({
       <span className="sr-only">{runningLabel}</span>
     </span>
   )
-  const time = Number.isFinite(updatedAt) && updatedAt > 0 ? formatTime(updatedAt) : ""
+  if (!time) return null
   return (
     <span
       className={cx(

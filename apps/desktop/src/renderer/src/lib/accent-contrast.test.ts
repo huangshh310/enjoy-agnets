@@ -407,19 +407,41 @@ function checks(ctx: Ctx): Check[] {
   const thumbOn = dark ? pick(thumb, /dark:data-\[state=checked\]:bg-([\w-]+)/, "暗色开态滑块")[1]! : pick(thumb, /(?:^|\s)bg-([\w-]+)/, "滑块")[1]!
   add("P2-4", "开关·开态滑块 vs 轨道", GRAPHIC, col(ctx, "main", thumbOn), onTrack)
 
-  // P2-5 侧栏选中行 / 搜索框（#168：经典 secondary/tertiary 也按 TEXT 4.5 卡；glass 暗色回退出过 #f7f7f7 底）
+  // P2-5：聊天列是在侧栏底上叠一层 primary。轨道和 Settings 仍用各自原有的侧栏面。
   const row = src("components/ai-chat/sidebar/sidebar-session-row.tsx")
   const [, rowBg, rowFg] = pick(row, /active\s*\?\s*"bg-([\w-]+) text-([\w-]+)"/, "会话行选中")
+  const navCard = src("components/app-shell/chrome/nav-card.tsx")
+  assert.match(navCard, /rounded-3xl border border-border-button-white/, "玻璃无 GPU 回退仍匹配侧栏外壳")
+  const [, chatLayer] = pick(navCard, /data-nav-context[\s\S]*?\? "[^"]*\bbg-([\w-]+)/, "聊天导航内容层")
   const side = surface(ctx, "sidebar")
-  const rowSurface = stack(ctx, "sidebar", side, rowBg!)
+  const chatSide = stack(ctx, "sidebar", side, chatLayer!)
+  const rowSurface = stack(ctx, "sidebar", chatSide, rowBg!)
   const tag = ctx.skin === "glass" ? "glass" : "经典"
-  add("P2-5", `侧栏·选中会话行文字（${tag}）`, TEXT, col(ctx, "sidebar", rowFg!), rowSurface)
-  add("P2-5", `侧栏·选中会话行时间（${tag}）`, TEXT, col(ctx, "sidebar", "text-secondary"), rowSurface)
-  add("P2-5", `侧栏·选中会话行三级字（${tag}）`, TEXT, col(ctx, "sidebar", "text-tertiary"), rowSurface)
-  assert.match(src("components/ai-chat/ai-chat-sidebar.tsx"), /items-center bg-background-tertiary-default /)
-  const search = stack(ctx, "sidebar", side, "background-tertiary-default")
-  add("P2-5", `侧栏·快速搜索框文字（${tag}）`, TEXT, col(ctx, "sidebar", "text-secondary"), search)
-  add("P2-5", `侧栏·快速搜索框三级字（${tag}）`, TEXT, col(ctx, "sidebar", "text-tertiary"), search)
+  add("P2-5", `聊天侧栏·选中会话行文字（${tag}）`, TEXT, col(ctx, "sidebar", rowFg!), rowSurface)
+  add("P2-5", `聊天侧栏·选中会话行时间（${tag}）`, TEXT, col(ctx, "sidebar", "text-secondary"), rowSurface)
+  add("P2-5", `聊天侧栏·选中会话行三级字（${tag}）`, TEXT, col(ctx, "sidebar", "text-tertiary"), rowSurface)
+
+  const search = src("components/ai-chat/ai-chat-sidebar.tsx").split("function QuickSearch")[1]!
+  const [, searchButton] = pick(search, /<button[\s\S]*?className=\{cx\(\s*"([^"]+)"/, "快速搜索按钮")
+  assert.doesNotMatch(searchButton!, /(?:^|\s)bg-/, "快速搜索常态透明，直接叠在聊天侧栏内容层")
+  const [, searchHoverBg] = pick(searchButton!, /hover:bg-([\w-]+)/, "快速搜索悬停底")
+  const [, searchText] = pick(search, /<span className="[^"]*\btext-(text-[\w-]+)"/, "快速搜索实际标签色")
+  const [, searchIcon] = pick(search, /<RiSearchLine className="[^"]*\btext-(text-[\w-]+)"/, "快速搜索实际图标色")
+  const hoverSearch = stack(ctx, "sidebar", chatSide, searchHoverBg!)
+  for (const [label, background] of [["常态", chatSide], ["悬停", hoverSearch]] as const) {
+    // 子节点各自有实色类，父按钮 hover:text 不会覆盖它们。
+    add("P2-5", `聊天侧栏·快速搜索标签 ${label}（${tag}）`, TEXT, col(ctx, "sidebar", searchText!), background)
+    add("P2-5", `聊天侧栏·快速搜索图标 ${label}（${tag}）`, GRAPHIC, col(ctx, "sidebar", searchIcon!), background)
+  }
+
+  const rail = src("components/app-shell/chrome/rail-button.tsx")
+  const [, railActiveBg] = pick(rail, /active\s*\?\s*"bg-([\w-]+) text-/, "轨道选中底")
+  const [, railHoverBg] = pick(rail, /hover:bg-([\w-]+)/, "轨道悬停底")
+  const [, railActiveIcon, railIdleIcon] = pick(rail, /active\s*\?\s*"text-(text-[\w-]+)"\s*:\s*"text-(text-[\w-]+)"/, "轨道图标色")
+  add("P2-5", `图标轨·常态（${tag}）`, GRAPHIC, col(ctx, "sidebar", railIdleIcon!), side)
+  add("P2-5", `图标轨·悬停（${tag}）`, GRAPHIC, col(ctx, "sidebar", railIdleIcon!), stack(ctx, "sidebar", side, railHoverBg!))
+  add("P2-5", `图标轨·选中（${tag}）`, GRAPHIC, col(ctx, "sidebar", railActiveIcon!), stack(ctx, "sidebar", side, railActiveBg!))
+
   assert.match(src("components/app-shell/chrome/module-nav.tsx"), /bg-background-tertiary-default\/80 /)
   const navSearch = stack(ctx, "sidebar", side, "background-tertiary-default/80")
   add("P2-5", `设置导航·搜索框输入字（${tag}）`, TEXT, col(ctx, "sidebar", "text-primary"), navSearch)

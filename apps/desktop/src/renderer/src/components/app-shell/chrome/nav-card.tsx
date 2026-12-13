@@ -138,7 +138,12 @@ export function NavCard({
         onSelect={handleSelect}
       />
       {collapsed ? null : (
-        <div data-nav-context className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <div
+          data-nav-context
+          className={isChat
+            ? "flex min-h-0 min-w-0 flex-1 flex-col bg-background-primary-default"
+            : "flex min-h-0 min-w-0 flex-1 flex-col"}
+        >
           <ContextColumn isChat={isChat} />
         </div>
       )}

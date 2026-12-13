@@ -102,7 +102,7 @@ function FolderHeader({
     <div
       className={cx(
         "group/project flex min-w-0 items-center gap-0.5 rounded-lg pr-1 transition-colors",
-        isActive ? "bg-background-secondary-default text-text-primary" : "text-text-secondary",
+        isActive ? "text-text-primary" : "text-text-secondary",
         "hover:bg-background-secondary-hover hover:text-text-primary"
       )}
       data-testid="sidebar-project-row"
@@ -122,12 +122,12 @@ function FolderHeader({
         <RiFolder6Line
           className={cx(
             "size-4.5 shrink-0 transition-colors",
-            isActive ? "text-accent-500" : "text-foreground-icon-secondary"
+            isActive ? "text-text-primary" : "text-text-secondary"
           )}
           aria-hidden
         />
         <span
-          className="min-w-0 flex-1 truncate text-body-medium"
+          className={cx("min-w-0 flex-1 truncate text-body-medium", isActive && "font-semibold")}
         >
           {workspace.name}
         </span>
@@ -185,7 +185,7 @@ function SessionList({
   const { additions, deletions } = useSessionChangesSummary()
 
   return (
-    <div className="relative mb-1 mt-0.5 ml-2 flex flex-col gap-0.5 border-l border-separator-border pl-2">
+    <div className="relative mb-1 mt-0.5 ml-2 flex flex-col gap-0.5 border-l border-separator-border/55 pl-1.5">
       {sessions.length === 0 ? (
         <div className="flex items-center justify-between px-2 py-1 text-caption-2-medium text-text-tertiary">
           <span>{t("chat.noChats")}</span>
@@ -259,6 +259,7 @@ function WorkspaceSessionVirt({
           name={session.name}
           active={isRowActive ? isRowActive(session.id) : session.id === sessionId}
           surface="tree"
+          showTimestamp={session.id === sessionId}
           updatedAt={session.updatedAt}
           formatTime={formatTime}
           flagged={session.flagged}

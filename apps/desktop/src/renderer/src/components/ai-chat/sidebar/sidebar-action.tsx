@@ -15,6 +15,7 @@ export function SidebarAction({
   onClick,
   collapsed = false,
   active = false,
+  compact = false,
   testId
 }: {
   icon: SidebarIcon
@@ -22,6 +23,7 @@ export function SidebarAction({
   onClick?: (event: MouseEvent<HTMLButtonElement>) => void
   collapsed?: boolean
   active?: boolean
+  compact?: boolean
   testId?: string
 }) {
   return (
@@ -41,27 +43,32 @@ export function SidebarAction({
         delete event.currentTarget.dataset.pointerReturn
       }}
       aria-label={label}
-      title={collapsed ? label : undefined}
+      title={collapsed || compact ? label : undefined}
+      aria-current={active ? "page" : undefined}
       className={cx(
-        "flex cursor-pointer items-center overflow-hidden rounded-2lg p-2 text-left transition-all duration-200 ease-in-out focus-ring",
+        "flex cursor-pointer items-center overflow-hidden rounded-md text-left transition-colors focus-ring",
         "data-[pointer-return]:ring-0 data-[pointer-return]:focus-visible:ring-0",
         active
-          ? "bg-accent-500/10 text-accent-600 dark:text-accent-400 font-semibold shadow-2xs"
+          ? "bg-background-tertiary-default text-text-primary"
           : "text-text-secondary hover:bg-background-secondary-hover hover:text-text-primary",
-        collapsed ? "w-9 justify-center" : "w-full gap-2"
+        compact
+          ? (collapsed ? "size-8 shrink-0 justify-center" : "h-8 shrink-0 gap-1 border border-border-button-default/55 px-1.5")
+          : (collapsed ? "w-9 justify-center p-2" : "w-full gap-2 p-2")
       )}
     >
       <Icon
         className={cx(
-          "size-5 shrink-0 transition-colors",
-          active ? "text-accent-500" : "text-foreground-icon-secondary"
+          "shrink-0 transition-colors",
+          compact ? "size-4" : "size-5",
+          active ? "text-text-primary" : "text-text-secondary"
         )}
         aria-hidden
       />
       <Collapsible collapsed={collapsed}>
         <span
           className={cx(
-            "text-body-medium whitespace-nowrap",
+            "whitespace-nowrap",
+            compact ? "text-caption-1-medium" : "text-body-medium",
             active ? "text-text-primary font-semibold" : "text-text-secondary"
           )}
         >
