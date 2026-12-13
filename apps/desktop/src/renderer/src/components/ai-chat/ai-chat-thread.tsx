@@ -137,7 +137,7 @@ function ThreadTurnVirtualList({
   handoffCut: number | undefined
   anchorId: string | null
 }) {
-  const { scrollRef } = useStickToBottomContext()
+  const { scrollRef, stopScroll } = useStickToBottomContext()
   const virtuaRef = useRef<VirtualizerHandle>(null)
   const idToIndex = useMemo(() => {
     const map = new Map<string, number>()
@@ -161,12 +161,15 @@ function ThreadTurnVirtualList({
       scrollToMessageId(messageId) {
         const index = idToIndex.get(messageId)
         if (index == null || !virtuaRef.current) return false
+        // Explicit navigation owns this scroll. A pending follow-to-bottom spring
+        // can otherwise pull a newly revealed virtual row out of view.
+        stopScroll()
         virtuaRef.current.scrollToIndex(index, { align: "center" })
         return true
       }
     })
     return () => registerThreadVirtuaScroller(null)
-  }, [idToIndex])
+  }, [idToIndex, stopScroll])
 
   if (visible.length === 0) return null
 

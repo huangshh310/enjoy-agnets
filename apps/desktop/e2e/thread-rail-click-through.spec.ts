@@ -218,7 +218,12 @@ test("刻度本身仍可用：真实鼠标悬停出预览卡，点击滚到对�
       await expect
         .poll(async () => {
           const position = await threadPosition(scroller, firstSelector)
-          return position.visible || position
+          if (!position.visible) return position
+          // A transient first frame is not a completed jump. The captured failure
+          // hit the target and then drifted away within the follow animation.
+          await window.waitForTimeout(600)
+          const settled = await threadPosition(scroller, firstSelector)
+          return settled.visible || settled
         }, { timeout: 8_000, message: "clicked tick should scroll to the first message" })
         .toBe(true)
     } catch (error) {
