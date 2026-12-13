@@ -239,15 +239,22 @@ async function exerciseInspectorReopen(page: Page, fixture: Fixture) {
   const context = zh ? "上下文" : "Context"
   const files = zh ? "文件" : "Files"
   const add = strip.getByRole("button", { name: zh ? "打开面板" : "Open a pane", exact: true })
-  // 同类标签保留独立 ID；宽窗已经从工作台打开首个工具。
+  // 空工作台先从工具列表打开首个标签；「+」只存在于已打开的标签条。
+  const firstTool = shell.getByTestId("pane-pick-context")
+  await expect(firstTool).toBeVisible()
+  await firstTool.focus()
+  await page.keyboard.press("Enter")
+  const labels = strip.locator("button[data-pane-tab-id]")
+  await expect(labels).toHaveCount(1)
+  await expect(labels.first()).toHaveText(context)
+  await expect(labels.first()).toBeFocused()
+  // 同类标签保留独立 ID。
   const titles = [context, files, context, files, context, files]
-  const added = zh ? titles.slice(1) : titles
-  for (const title of added) {
+  for (const title of titles.slice(1)) {
     await add.click()
     await page.getByRole("menuitem").filter({ has: page.getByText(title, { exact: true }) }).click()
     await expect(page.getByRole("menu")).toHaveCount(0)
   }
-  const labels = strip.locator("button[data-pane-tab-id]")
   const current = labels.and(strip.locator('[aria-current="true"]'))
   await expect(labels).toHaveCount(titles.length)
   await expect(current).toHaveText(files)
@@ -341,8 +348,6 @@ test("工作台云端验收：中文项目和会话、英文深色键盘关闭�
     await exerciseDockedSidebar(page)
     await toggle.click()
     await expect(toggle).toHaveAttribute("aria-pressed", "true")
-    const shell = page.getByTestId("right-pane-shell")
-    await shell.getByTestId("pane-pick-context").click()
     await exerciseInspectorReopen(page, wide)
     shots.push(await capture(page, wide, "inspector-tabs-overflow"))
   })
