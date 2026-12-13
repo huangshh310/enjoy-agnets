@@ -637,6 +637,8 @@ test("普通选择可临时往返，键盘关闭最后一枚后台标签不清�
         const sessionId = row.getAttribute("data-session-id")
         if (!sessionId) throw new Error("Missing fixture session ID")
         await window.ide.session.rename({ sessionId, title: "标签回归 " + index })
+        // 目标让测试会话在切走时保存，且不污染下面独立验证的输入框草稿。
+        await window.ide.session.patch({ id: sessionId, goal: "标签切换回归" })
       }
     })
     await page.reload()
@@ -647,7 +649,7 @@ test("普通选择可临时往返，键盘关闭最后一枚后台标签不清�
     const id = await saved.getAttribute("data-session-id")
     if (!id) throw new Error("Missing saved tab")
     const other = rows.and(page.locator(`:not([data-session-id="${id}"])`))
-    await other.click()
+    await other.locator(":scope > button").first().click()
     await expect(other).toHaveAttribute("data-active", "true")
     await expect(preview).toHaveAttribute("data-active", "true")
     const breadcrumb = page.getByTestId("chat-breadcrumb-title")
@@ -657,6 +659,8 @@ test("普通选择可临时往返，键盘关闭最后一枚后台标签不清�
     await expect(preview.getByRole("tab")).toHaveText(title)
     await saved.getByRole("tab").click()
     await expect(saved).toHaveAttribute("data-active", "true")
+    await expect(preview).toHaveAttribute("data-session-id", (await other.getAttribute("data-session-id")) ?? "")
+    await expect(preview).toHaveAttribute("data-active", "false")
     await preview.getByRole("tab").click()
     await expect(other).toHaveAttribute("data-active", "true")
     const composer = page.getByTestId("composer-input")

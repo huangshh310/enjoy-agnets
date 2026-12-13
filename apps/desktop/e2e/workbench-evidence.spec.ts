@@ -52,25 +52,54 @@ async function nameSessions(page: Page) {
   const rows = page.locator('[data-testid="sidebar-session-row"][data-session-surface="tree"]')
   const titles = ["整理项目导航", "检查深色主题对比度", "优化工作台布局"]
   await expect(rows).toHaveCount(titles.length)
-  await rows.evaluateAll(async (items, names) => {
-    for (const [index, row] of items.entries()) {
-      const sessionId = row.getAttribute("data-session-id")
-      if (!sessionId) throw new Error("Missing fixture session ID")
-      await window.ide.session.rename({ sessionId, title: names[index] })
+  const ids = await rows.evaluateAll((items) => items.map((row) => row.getAttribute("data-session-id") ?? ""))
+  expect(ids.every(Boolean)).toBe(true)
+  expect(new Set(ids).size).toBe(titles.length)
+  const entries = ids.map((id, index) => ({ id, title: titles[index] }))
+  const workspaceId = await page.evaluate(async () => {
+    const workspaces = (await window.ide.workspace.list()) as Array<{ id: string; name: string }>
+    return workspaces.find(({ name }) => name === "Orbit Studio")?.id
+  })
+  if (!workspaceId) throw new Error("Missing fixture workspace")
+  const fixtureDraft = "保留测试会话"
+  await page.evaluate(async ({ entries, draft }) => {
+    for (const { id, title } of entries) {
+      await window.ide.session.rename({ sessionId: id, title })
+      // 只有标题的空会话仍会被清理；用真实落盘的草稿保留三个可切换样本。
+      window.ide.session.drafts.save({ sessionId: id, text: draft })
     }
-  }, titles)
+  }, { entries, draft: fixtureDraft })
+  await expect.poll(() => page.evaluate((ids) => {
+    const drafts = window.ide.session.drafts.loadSync()
+    return ids.map((id) => drafts[id])
+  }, ids)).toEqual(titles.map(() => fixtureDraft))
+  const readTitles = () => page.evaluate(async ({ workspaceId, ids }) => {
+    const all = (await window.ide.session.list({ workspaceId })) as Array<{ id: string; title: string }>
+    return ids.map((id) => ({ id, title: all.find((row) => row.id === id)?.title }))
+  }, { workspaceId, ids })
+  await expect.poll(readTitles).toEqual(entries)
   await page.reload()
+  await expect.poll(readTitles).toEqual(entries)
   const tabs = page.getByTestId("session-tab")
-  // 用真实的打开新标签手势种出多会话现场；不直接写状态或伪造截图里的标签。
-  for (const title of titles) {
-    const row = rows.filter({ hasText: title })
-    await row.click({ modifiers: [process.platform === "darwin" ? "Meta" : "Control"] })
+  // 用真实手势打开会话标签；按 ID 查找，不依赖更新时间导致的重排。
+  for (const { id, title } of entries) {
+    const scope = page.locator(`[data-session-id="${id}"]`)
+    const row = rows.and(scope)
+    await expect(row).toHaveAttribute("data-session-name", title)
+    const select = row.locator(":scope > button").first()
+    await expect(select).toContainText(title)
+    await select.click({ modifiers: [process.platform === "darwin" ? "Meta" : "Control"] })
     await expect(page.getByTestId("chat-breadcrumb-title")).toHaveText(title)
     await expect(row).toHaveAttribute("data-active", "true")
-    await expect(tabs.filter({ hasText: title })).toHaveAttribute("data-active", "true")
+    await expect(tabs.and(scope)).toHaveAttribute("data-active", "true")
   }
   await expect(tabs).toHaveCount(titles.length)
   await expect(page.locator('[data-testid="session-tab"][data-active="true"]')).toHaveCount(1)
+  // 活跃标签就绪后清掉用于保留会话的夹具草稿，截图仍是空画布和空编辑器。
+  const composer = page.getByTestId("composer-input")
+  await expect(composer).toHaveValue(fixtureDraft)
+  await composer.fill("")
+  await expect(composer).toHaveValue("")
 }
 
 async function capture(page: Page, fixture: Fixture, state: string, focus?: Locator) {
