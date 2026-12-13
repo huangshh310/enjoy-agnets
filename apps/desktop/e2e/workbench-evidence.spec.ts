@@ -231,6 +231,57 @@ async function exerciseSidebarOverlay(page: Page, takeScreenshot: () => Promise<
   }
 }
 
+async function exerciseInspectorReopen(page: Page, fixture: Fixture) {
+  const host = page.getByTestId("inspector-host")
+  const shell = page.getByTestId("right-pane-shell")
+  const strip = shell.getByTestId("right-pane-tab-strip")
+  const zh = fixture.lang === "zh"
+  const context = zh ? "上下文" : "Context"
+  const files = zh ? "文件" : "Files"
+  const add = strip.getByRole("button", { name: zh ? "打开面板" : "Open a pane", exact: true })
+  // 空工作台先从工具列表打开首个标签；「+」只存在于已打开的标签条。
+  const firstTool = shell.getByTestId("pane-pick-context")
+  await expect(firstTool).toBeVisible()
+  await firstTool.focus()
+  await page.keyboard.press("Enter")
+  const labels = strip.locator("button[data-pane-tab-id]")
+  await expect(labels).toHaveCount(1)
+  await expect(labels.first()).toHaveText(context)
+  await expect(labels.first()).toBeFocused()
+  // 同类标签保留独立 ID。
+  const titles = [context, files, context, files, context, files]
+  for (const title of titles.slice(1)) {
+    await add.click()
+    await page.getByRole("menuitem").filter({ has: page.getByText(title, { exact: true }) }).click()
+    await expect(page.getByRole("menu")).toHaveCount(0)
+  }
+  const current = labels.and(strip.locator('[aria-current="true"]'))
+  await expect(labels).toHaveCount(titles.length)
+  await expect(current).toHaveText(files)
+  const ids = await labels.evaluateAll((buttons) => buttons.map((button) => button.getAttribute("data-pane-tab-id")))
+  expect(ids.every(Boolean) && new Set(ids).size === titles.length).toBe(true)
+  const chooser = shell.getByTestId("right-pane-hidden-tabs")
+  await chooser.focus()
+  await page.keyboard.press("Enter")
+  const hidden = page.getByRole("menu").locator("[data-hidden-pane-id]").first()
+  await expect(hidden).toBeFocused()
+  const activeId = await hidden.getAttribute("data-hidden-pane-id")
+  if (!activeId) throw new Error("Missing hidden tool")
+  await page.keyboard.press("Enter")
+  await expect(current).toHaveAttribute("data-pane-tab-id", activeId)
+  await expect(current).toBeFocused()
+  const toggle = page.getByTestId("right-pane-toggle")
+  if (zh) await toggle.click()
+  else await page.keyboard.press("Escape")
+  await expect(host).toHaveAttribute("inert", "")
+  await toggle.click()
+  await expect(host).not.toHaveAttribute("inert", "")
+  await expect(current).toHaveAttribute("data-pane-tab-id", activeId)
+  expect(await labels.evaluateAll((buttons) => buttons.map((button) => button.getAttribute("data-pane-tab-id")))).toEqual(ids)
+  await expect(current).toBeInViewport({ ratio: 0.98 })
+  await expect(chooser).toBeInViewport({ ratio: 1 })
+}
+
 test("工作台云端验收：中文项目和会话、英文深色键盘关闭与焦点返回", async () => {
   test.skip(process.env.ENJOY_E2E_WORKBENCH_EVIDENCE !== "1", "Opt-in Workbench evidence only")
   test.setTimeout(150_000)
@@ -295,6 +346,10 @@ test("工作台云端验收：中文项目和会话、英文深色键盘关闭�
     await expect(composer).toBeFocused()
     await composer.clear()
     await exerciseDockedSidebar(page)
+    await toggle.click()
+    await expect(toggle).toHaveAttribute("aria-pressed", "true")
+    await exerciseInspectorReopen(page, wide)
+    shots.push(await capture(page, wide, "inspector-tabs-overflow"))
   })
   await withWorkbench(narrow, async (page) => {
     await expectHeaderGeometry(page, narrowTitles.length, true, true)
@@ -309,6 +364,8 @@ test("工作台云端验收：中文项目和会话、英文深色键盘关闭�
     shots.push(await capture(page, narrow, "close-focused", close))
     await page.keyboard.press("Enter")
     shots.push(await capture(page, narrow, "picker-return", context))
+    await exerciseInspectorReopen(page, narrow)
+    shots.push(await capture(page, narrow, "inspector-tabs-overflow"))
   }, async (page) => {
     const active = page.locator('[data-testid="session-tab"][data-active="true"]')
     const id = await active.getAttribute("data-session-id")

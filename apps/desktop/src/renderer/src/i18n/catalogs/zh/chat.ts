@@ -1213,6 +1213,7 @@ export const zhChat = {
   paneFiles: "文件",
   paneFilesHint: "项目目录与文件预览",
   closePane: "关闭 {name}",
+  hiddenPaneTabs: "隐藏的面板标签",
   openPane: "打开面板",
   restoreWidth: "恢复面板宽度",
   expandWidth: "展开面板宽度",
