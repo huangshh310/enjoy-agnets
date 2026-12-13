@@ -600,6 +600,29 @@ test("工作台键盘打开工具后，Tab 到关闭按钮可见、可按，关�
     await expect(files).toBeFocused()
     await expect(files).toHaveAttribute("aria-current", "true")
 
+    // 标签溢出时，固定的「打开工具」不能跟着被卷走；新标签应自动可见。
+    const strip = shell.getByTestId("right-pane-tab-strip")
+    const add = shell.getByRole("button", { name: "Open a pane", exact: true })
+    const addX = (await add.boundingBox())!.x
+    for (const name of ["Context", "Files", "Context", "Files"]) {
+      await add.click()
+      await page.getByRole("menuitem").filter({ has: page.getByText(name, { exact: true }) }).click()
+      await expect(page.getByRole("menu")).toHaveCount(0)
+    }
+    await expect(strip.locator("button[data-pane-tab-id]")).toHaveCount(5)
+    await expect.poll(() => strip.evaluate((el) => {
+      const active = el.querySelector("[data-pane-tab-active]")?.getBoundingClientRect()
+      const bounds = el.getBoundingClientRect()
+      return el.scrollLeft > 0 && !!active &&
+        active.left >= bounds.left - 1 && active.right <= bounds.right + 1
+    })).toBe(true)
+    const scrolled = await strip.evaluate((el) => el.scrollLeft)
+    await strip.hover()
+    await page.mouse.wheel(0, -80)
+    await expect.poll(() => strip.evaluate((el) => el.scrollLeft)).toBeLessThan(scrolled)
+    expect((await add.boundingBox())!.x).toBe(addX)
+    await strip.locator('button[aria-current="true"]').focus()
+
     // 收起整个抽屉不能把焦点送进仍挂在 DOM 的隐藏工具。
     await page.keyboard.press("Escape")
     const host = page.getByTestId("inspector-host")
