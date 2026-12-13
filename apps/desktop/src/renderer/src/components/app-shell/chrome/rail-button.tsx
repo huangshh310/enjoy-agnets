@@ -31,22 +31,16 @@ export function RailButton({
       aria-current={active ? "page" : undefined}
       onClick={onClick}
       className={cx(
-        "group relative flex size-9 cursor-pointer items-center justify-center rounded-2lg transition-all duration-200 ease-out active:scale-90 focus-ring",
+        "group relative flex size-8 cursor-pointer items-center justify-center rounded-lg transition-colors focus-ring",
         active
-          ? "bg-background-secondary-default text-text-primary shadow-2xs"
+          ? "bg-background-tertiary-default text-text-primary"
           : "text-text-secondary hover:bg-background-secondary-hover hover:text-text-primary"
       )}
     >
-      {active ? (
-        <span
-          aria-hidden
-          className="absolute -left-1.5 h-4 w-1 rounded-r-full bg-accent-500 shadow-[0_0_8px_rgba(59,130,246,0.6)] animate-in fade-in-50 zoom-in-75 duration-200"
-        />
-      ) : null}
       <Icon
         className={cx(
-          "size-4.5 transition-transform duration-200 group-hover:scale-105",
-          active ? "text-accent-500" : "text-foreground-icon-secondary"
+          "size-4.5 transition-colors",
+          active ? "text-text-primary" : "text-text-secondary"
         )}
         aria-hidden
       />

@@ -306,9 +306,9 @@ test("440 浮层：点击 / 回车切到另一个会话、看板 / 自动化入�
     }
 
     // —— 2. 看板 / 自动化入口关浮层 ——
-    for (const [label, testId] of [
-      ["自动化", "page-automations"],
-      ["看板", null]
+    for (const [label, control, testId] of [
+      ["自动化", "sidebar-automations", "page-automations"],
+      ["看板", "sidebar-kanban", "kanban-board"]
     ] as const) {
       await window.evaluate(() => {
         location.hash = "#/"
@@ -316,9 +316,9 @@ test("440 浮层：点击 / 回车切到另一个会话、看板 / 自动化入�
       await window.waitForTimeout(400)
       await openOverlay()
       const before = await window.evaluate(() => location.hash)
-      await nav.getByText(label, { exact: true }).first().click()
+      await nav.getByTestId(control).click()
       await expect.poll(() => window.evaluate(() => location.hash)).not.toBe(before)
-      if (testId) await expect(window.locator(`[data-testid="${testId}"]`)).toBeVisible({ timeout: 10_000 })
+      await expect(window.getByTestId(testId)).toBeVisible({ timeout: 10_000 })
       await expect(nav).toHaveAttribute("data-collapsed", "true")
       await expect(window.locator('[data-testid="nav-card-scrim"]')).toHaveCount(0)
       await snap(window, `440x600-overlay-after-${label === "看板" ? "board" : "automations"}`)

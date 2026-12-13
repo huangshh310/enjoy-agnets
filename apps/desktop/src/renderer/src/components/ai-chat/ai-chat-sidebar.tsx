@@ -6,7 +6,6 @@
 import { RiAddLine, RiFlashlightLine, RiKanbanView2, RiSearchLine } from "@remixicon/react"
 import { useNavigate, useRouterState } from "@tanstack/react-router"
 import { WorkspaceDropdownMenu } from "@renderer/components/workspace/workspace-dropdown-menu"
-import { Kbd } from "@/components/ui/kbd"
 import { cx } from "@/utils/cx"
 import { Collapsible, SidebarAction } from "@renderer/components/ai-chat/sidebar/sidebar-action"
 import { SidebarRepos } from "@renderer/components/ai-chat/sidebar/sidebar-repos"
@@ -55,13 +54,12 @@ export function AiChatSidebar({
   const scrollContext = useMemo(() => ({ scrollRef: sidebarScrollRef }), [])
 
   return (
-    <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden px-2.5 py-2">
-      <div className="flex w-full shrink-0 flex-col gap-2.5 border-b border-separator-border/60 pb-2">
-        <SidebarHeader collapsed={collapsed} userName={userName} initials={initials} />
-        <QuickSearch collapsed={collapsed} onExpand={onToggleCollapsed} />
-        <nav className={cx("flex w-full flex-col gap-1", collapsed && "items-center")}>
+    <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden px-2 py-2">
+      <div data-testid="sidebar-command-bar" className="flex w-full shrink-0 flex-col gap-1 border-b border-separator-border/55 pb-1.5">
+        <div className="flex min-w-0 items-center justify-between gap-1">
+          <SidebarHeader collapsed={collapsed} userName={userName} initials={initials} />
           <SidebarAction
-            collapsed={collapsed}
+            compact
             icon={RiAddLine}
             label={t("chat.newAgent")}
             testId="sidebar-new-session"
@@ -71,17 +69,24 @@ export function AiChatSidebar({
               if (pathname !== "/") void navigate({ to: "/" })
             }}
           />
+        </div>
+        <nav aria-label={t("nav.chat")} className="flex min-w-0 items-center gap-0.5">
+          <QuickSearch collapsed={collapsed} onExpand={onToggleCollapsed} />
           <SidebarAction
-            collapsed={collapsed}
+            compact
+            collapsed
             icon={RiKanbanView2}
             label={t("chat.kanbanTitle")}
+            testId="sidebar-kanban"
             active={pathname === "/kanban"}
             onClick={() => void navigate({ to: "/kanban" })}
           />
           <SidebarAction
-            collapsed={collapsed}
+            compact
+            collapsed
             icon={RiFlashlightLine}
             label={t("nav.automations")}
+            testId="sidebar-automations"
             active={pathname === "/automations" || pathname.startsWith("/settings/automations")}
             onClick={() => void navigate({ to: "/automations" })}
           />
@@ -93,7 +98,7 @@ export function AiChatSidebar({
         <div
           ref={sidebarScrollRef}
           data-testid="sidebar-session-scroll"
-          className="mt-1 flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto [scrollbar-width:none]"
+          className="mt-0.5 flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto [scrollbar-width:none]"
         >
           <SidebarScrollProvider value={scrollContext}>
             <SidebarRepos
@@ -131,7 +136,7 @@ function SidebarHeader({
   initials: string
 }) {
   return (
-    <div className="flex w-full items-center">
+    <div className="flex min-w-0 flex-1 items-center px-1">
       <div className="-m-2 min-w-0 overflow-hidden p-2">
         <WorkspaceDropdownMenu collapsed={collapsed} name={userName} initials={initials} />
       </div>
@@ -151,22 +156,20 @@ function QuickSearch({ collapsed, onExpand }: { collapsed: boolean; onExpand?: (
     <button
       type="button"
       aria-label={t("common.quickSearch")}
-      title={collapsed ? t("common.quickSearchKbd", { key: searchKeys }) : undefined}
+      data-testid="sidebar-quick-search"
+      title={searchKeys ? t("common.quickSearchKbd", { key: searchKeys }) : t("common.quickSearch")}
       onClick={() => {
         if (collapsed) onExpand?.()
         openQuickSearch()
       }}
       className={cx(
-        "flex cursor-pointer items-center bg-background-tertiary-default transition-[width,border-radius] duration-300 ease-in-out hover:bg-background-secondary-hover",
-        collapsed ? "size-9 justify-center rounded-lg" : "h-8 w-full gap-2 rounded-lg px-2"
+        "flex min-w-0 cursor-pointer items-center rounded-md text-text-secondary transition-colors hover:bg-background-secondary-hover hover:text-text-primary focus-ring",
+        collapsed ? "size-8 justify-center" : "h-8 flex-1 gap-1.5 px-1.5"
       )}
     >
-      <RiSearchLine className="size-4 shrink-0 text-foreground-icon-secondary" aria-hidden />
+      <RiSearchLine className="size-4 shrink-0 text-text-secondary" aria-hidden />
       <Collapsible collapsed={collapsed} className="flex-1">
-        <span className="flex-1 text-left text-body-medium whitespace-nowrap text-text-secondary">{t("common.quickSearch")}</span>
-      </Collapsible>
-      <Collapsible collapsed={collapsed}>
-        <Kbd>{searchKeys}</Kbd>
+        <span className="flex-1 truncate text-left text-caption-1-medium text-text-secondary">{t("common.quickSearch")}</span>
       </Collapsible>
     </button>
   )
@@ -184,7 +187,7 @@ function SidebarFooter({
   onOpenWorkspace: () => void
 }) {
   return (
-    <div className={cx("flex w-full shrink-0 flex-col pt-2 border-t border-separator-border/40", collapsed && "items-center")}>
+    <div className={cx("flex w-full shrink-0 flex-col pt-1 border-t border-separator-border/40", collapsed && "items-center")}>
       <SidebarUserCard
         collapsed={collapsed}
         userName={userName}

@@ -17,6 +17,7 @@ export type SidebarSessionRowProps = {
   workflowStatus?: SessionWorkflowStatus | null
   changesSummary?: { additions: number; deletions: number } | null
   className?: string
+  showTimestamp?: boolean
   nameClassName?: string
   surface?: SessionRowSurface
 }

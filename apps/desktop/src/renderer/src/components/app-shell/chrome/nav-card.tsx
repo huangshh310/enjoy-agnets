@@ -127,8 +127,8 @@ export function NavCard({
       style={{ width: collapsed ? NAV_CARD_COLLAPSED_PX : NAV_CARD_EXPANDED_PX }}
       className={
         overlay
-          ? "absolute inset-y-0 left-0 z-50 flex shrink-0 overflow-hidden rounded-3xl border border-border-button-white bg-background-secondary-default shadow-card"
-          : "flex h-full shrink-0 overflow-hidden rounded-3xl border border-border-button-white bg-background-secondary-default shadow-sidebar transition-[width] duration-300 ease-in-out"
+          ? "absolute inset-y-0 left-0 z-50 flex shrink-0 overflow-hidden rounded-2xl border border-border-button-white bg-background-secondary-default shadow-card"
+          : "flex h-full shrink-0 overflow-hidden rounded-2xl border border-border-button-white bg-background-secondary-default shadow-sidebar transition-[width] duration-300 ease-in-out"
       }
     >
       <ActivityBar
@@ -138,7 +138,12 @@ export function NavCard({
         onSelect={handleSelect}
       />
       {collapsed ? null : (
-        <div data-nav-context className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <div
+          data-nav-context
+          className={isChat
+            ? "flex min-h-0 min-w-0 flex-1 flex-col bg-background-primary-default"
+            : "flex min-h-0 min-w-0 flex-1 flex-col"}
+        >
           <ContextColumn isChat={isChat} />
         </div>
       )}
