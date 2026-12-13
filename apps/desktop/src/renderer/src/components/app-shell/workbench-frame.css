@@ -37,6 +37,24 @@
       background-color: var(--color-background-secondary-default);
     }
 
+    /* 空白对话：浅底薄边留给正文和发出动作，尺寸只作用于宽窗空态。 */
+    [data-empty-stage]:not(:has([data-testid="permission-dock"])) {
+      [data-composer-shell] {
+        background-color: var(--color-background-primary-default);
+        border-radius: 12px;
+        backdrop-filter: none;
+      }
+
+      [data-testid="composer-input"] {
+        min-height: 48px;
+      }
+
+      [data-testid="composer-surface-toggle"] [aria-checked="true"] {
+        background-color: var(--color-background-primary-default);
+        color: var(--color-text-primary);
+      }
+    }
+
     > .skin-ambient-glow {
       display: none;
     }

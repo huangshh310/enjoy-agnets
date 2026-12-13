@@ -264,6 +264,11 @@ test("工作台云端验收：中文项目和会话、英文深色键盘关闭�
     // 对照上游主场景：关闭 Inspector 时对话仍连到同一条缝，输入区确实拿回空间。
     const composer = page.getByTestId("composer-input")
     const toggle = page.getByTestId("right-pane-toggle")
+    const inputShell = stage.locator("[data-composer-shell]")
+    await expect(composer).toHaveCSS("min-height", "48px")
+    await expect(inputShell).toHaveCSS("border-top-left-radius", "12px")
+    await expect(inputShell).toHaveCSS("background-color", await stage.evaluate((el) => getComputedStyle(el).backgroundColor))
+    await expect(page.getByTestId("composer-surface-toggle")).toBeInViewport({ ratio: 1 })
     const before = await composer.boundingBox()
     if (!before) throw new Error("Composer unavailable before closing the inspector")
     await toggle.click()
@@ -277,6 +282,18 @@ test("工作台云端验收：中文项目和会话、英文深色键盘关闭�
     }).toBe(true)
     await page.mouse.move(1, 1)
     shots.push(await capture(page, wide, "wide-conversation"))
+    // 同一个输入框随布局过断点，不丢字或焦点，也不会在空态再挂一份。
+    await composer.fill("保留在同一个输入框的草稿")
+    await expect(composer).toBeFocused()
+    await page.setViewportSize({ width: 899, height: wide.height })
+    await expect(composer).toHaveCSS("min-height", "72px")
+    await expect(composer).toHaveValue("保留在同一个输入框的草稿")
+    await expect(composer).toBeFocused()
+    await page.setViewportSize({ width: wide.width, height: wide.height })
+    await expect(composer).toHaveCSS("min-height", "48px")
+    await expect(composer).toHaveValue("保留在同一个输入框的草稿")
+    await expect(composer).toBeFocused()
+    await composer.clear()
     await exerciseDockedSidebar(page)
   })
   await withWorkbench(narrow, async (page) => {
@@ -306,6 +323,7 @@ test("工作台云端验收：中文项目和会话、英文深色键盘关闭�
     await expect(emptyHeading.getByRole("heading", { level: 1 })).toBeVisible()
     await expect(emptyHeading.getByText("Orbit Studio", { exact: true })).toBeHidden()
     await expect(emptyHeading.getByText("Describe what you want to accomplish, or pick an example below.", { exact: true })).toBeHidden()
+    await expect(page.getByTestId("composer-input")).toHaveCSS("min-height", "72px")
     shots.push(await capture(page, narrow, "chat-tabs"))
     await exerciseSidebarOverlay(page, async () => {
       shots.push(await capture(page, narrow, "sidebar-overlay"))
