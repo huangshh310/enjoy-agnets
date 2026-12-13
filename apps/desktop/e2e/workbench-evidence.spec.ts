@@ -18,7 +18,11 @@ const narrowTitles = [
   "Trace composer focus on a tight layout", "Polish the session strip on a narrow desktop"
 ]
 
-async function withWorkbench(fixture: Fixture, inspect: (page: Page) => Promise<void>) {
+async function withWorkbench(
+  fixture: Fixture,
+  inspect: (page: Page) => Promise<void>,
+  beforePane?: (page: Page) => Promise<void>
+) {
   const titles = fixture.lang === "zh" ? wideTitles : narrowTitles
   const root = mkdtempSync(join(tmpdir(), "enjoy-workbench-"))
   const profile = join(root, "profile")
@@ -43,6 +47,7 @@ async function withWorkbench(fixture: Fixture, inspect: (page: Page) => Promise<
     await nameSessions(page, titles)
     await page.setViewportSize({ width: fixture.width, height: fixture.height })
     await forceTheme(page, fixture.theme)
+    await beforePane?.(page)
     const expand = fixture.lang === "zh" ? "展开改动面板" : "Expand changes pane"
     await page.locator(`header button[aria-label="${expand}"]`).click()
     await page.mouse.move(1, 1)
@@ -110,9 +115,10 @@ async function nameSessions(page: Page, titles: string[]) {
   await expect(composer).toHaveValue("")
 }
 
-async function expectSingleHeader(page: Page, tabCount: number, drawer: boolean) {
+async function expectHeaderGeometry(page: Page, tabCount: number, stacked: boolean, drawer = false) {
   const header = page.getByTestId("chat-stage-header")
   const rail = header.getByTestId("session-tab-strip")
+  await expect(header).toHaveAttribute("data-tabs-layout", stacked ? "stacked" : "inline")
   const active = rail.locator('[data-testid="session-tab"][data-active="true"]')
   const toggle = header.getByTestId("right-pane-toggle")
   await expect(rail.getByRole("tab")).toHaveCount(tabCount)
@@ -122,13 +128,20 @@ async function expectSingleHeader(page: Page, tabCount: number, drawer: boolean)
   const [h, a, t] = await Promise.all([header.boundingBox(), active.boundingBox(), toggle.boundingBox()])
   if (!h || !a || !t) throw new Error("Missing header geometry")
   expect(h.height).toBeCloseTo(48, 0)
-  expect(Math.abs((a.y + a.height / 2) - (t.y + t.height / 2))).toBeLessThanOrEqual(2)
+  if (stacked) {
+    const railBox = await rail.boundingBox()
+    if (!railBox) throw new Error("Missing stacked tabs geometry")
+    expect(Math.abs(railBox.y - h.y - h.height)).toBeLessThanOrEqual(1)
+    expect(railBox.height).toBeCloseTo(36, 0)
+  } else {
+    expect(Math.abs((a.y + a.height / 2) - (t.y + t.height / 2))).toBeLessThanOrEqual(2)
+  }
+  if (tabCount > 3) expect(await rail.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
   if (drawer) {
     const host = page.getByTestId("inspector-host")
     await expect(host).toHaveAttribute("data-drawer", "open")
     const drawerTop = await host.evaluate((el) => el.getBoundingClientRect().top)
     expect(Math.abs(drawerTop - h.y - h.height)).toBeLessThanOrEqual(1)
-    expect(await rail.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
   }
 }
 
@@ -157,11 +170,14 @@ test("工作台云端验收：中文项目和会话、英文深色键盘关闭�
     await expect(page.getByTestId("sidebar-project-row")).toContainText("Orbit Studio")
     await expect(page.locator('[data-session-surface="tree"][data-active="true"]')).toBeInViewport()
     await expect(page.getByTestId("pane-pick-desktop")).toBeInViewport({ ratio: 1 })
-    await expectSingleHeader(page, wideTitles.length, false)
+    await expectHeaderGeometry(page, wideTitles.length, false)
+    const title = page.getByTestId("chat-breadcrumb-title")
+    await expect(title).toHaveText(wideTitles[wideTitles.length - 1]!)
+    await expect.poll(() => title.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
     shots.push(await capture(page, wide, "project-picker"))
   })
   await withWorkbench(narrow, async (page) => {
-    await expectSingleHeader(page, narrowTitles.length, true)
+    await expectHeaderGeometry(page, narrowTitles.length, true, true)
     const shell = page.getByTestId("right-pane-shell")
     const context = shell.getByTestId("pane-pick-context")
     await context.focus()
@@ -173,6 +189,16 @@ test("工作台云端验收：中文项目和会话、英文深色键盘关闭�
     shots.push(await capture(page, narrow, "close-focused", close))
     await page.keyboard.press("Enter")
     shots.push(await capture(page, narrow, "picker-return", context))
+  }, async (page) => {
+    const active = page.locator('[data-testid="session-tab"][data-active="true"]')
+    const id = await active.getAttribute("data-session-id")
+    if (!id) throw new Error("Missing active session before resizing")
+    await page.setViewportSize({ width: narrow.width, height: 601 })
+    await expectHeaderGeometry(page, narrowTitles.length, false)
+    await page.setViewportSize({ width: narrow.width, height: narrow.height })
+    await expectHeaderGeometry(page, narrowTitles.length, true)
+    await expect(active).toHaveAttribute("data-session-id", id)
+    shots.push(await capture(page, narrow, "chat-tabs"))
   })
   const manifest = {
     checkout: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),

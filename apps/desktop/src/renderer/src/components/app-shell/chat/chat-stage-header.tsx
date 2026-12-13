@@ -21,6 +21,7 @@ import { useChatStore } from "@renderer/stores/chat-store"
 import { useStopPhase } from "@renderer/stores/stop-settle"
 import { SessionTabStrip } from "@renderer/components/ai-chat/session-tabs/session-tab-strip"
 import { useSessionTabsStore } from "@renderer/stores/session-tabs-store"
+import { useShortWindow } from "@renderer/hooks/use-short-window"
 
 export function ChatStageHeader({
   workspaceName,
@@ -51,20 +52,30 @@ export function ChatStageHeader({
   const hasProjectTabs = useSessionTabsStore((state) =>
     workspaceId !== null && state.workspaceId === workspaceId && state.tabIds.length > 0
   )
+  const shortWindow = useShortWindow()
+  // 和审批及排队坞共用矮窗档。这个档位沿用已经验证的纵向空间预算，不临时按审批状态跳高。
+  const stackedTabs = hasProjectTabs && shortWindow
   const tabNamesSession = hasProjectTabs && sessionId !== null
   const stopPhase = useStopPhase(sessionId)
   const title = displaySessionTitle(sessionTitle, t("chat.newAgent"))
   return (
     <header
       data-testid="chat-stage-header"
-      className="@container/header flex h-12 min-w-0 shrink-0 items-center gap-1.5 border-b border-separator-border/60 px-3"
+      data-tabs-layout={stackedTabs ? "stacked" : "inline"}
+      className={cx(
+        "@container/header relative flex h-12 min-w-0 shrink-0 items-center gap-1.5 border-b border-separator-border/60 px-3",
+        stackedTabs && "mb-9"
+      )}
     >
       {tabNamesSession ? (
         <div title={workspaceName} className="flex min-w-0 max-w-32 shrink-0 items-center gap-1.5 text-text-secondary">
           <RiFolder6Line className="size-4 shrink-0" aria-hidden />
           <span
             data-testid="chat-breadcrumb-project"
-            className="sr-only @[32rem]/header:not-sr-only @[32rem]/header:block @[32rem]/header:truncate"
+            className={stackedTabs
+              ? "block truncate text-body-medium"
+              : "sr-only @[32rem]/header:not-sr-only @[32rem]/header:block @[32rem]/header:truncate"
+            }
           >
             {workspaceName}
           </span>
@@ -100,7 +111,7 @@ export function ChatStageHeader({
           </Breadcrumb>
         </>
       )}
-      {hasProjectTabs && <SessionTabStrip />}
+      {hasProjectTabs && <SessionTabStrip stacked={stackedTabs} />}
       <AttachedPrChip sessionId={sessionId} className="hidden @[28rem]/header:inline-flex" />
       {/* 窄头部（768 宽、侧栏停靠时只剩 ~450）：「已完成」小签先藏，不然状态区把改动面板开关挤到 x≈781（窗外）。 */}
       <div className="ml-auto flex shrink-0 items-center gap-1">

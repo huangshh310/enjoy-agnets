@@ -95,17 +95,9 @@ export function AiChatComposer({
       const end = textarea.value.length
       textarea.setSelectionRange(end, end)
     })
-    if (autoFocus) {
-      setQuietAutoFocus(true)
-      const textarea = textareaRef.current
-      if (textarea && document.activeElement !== textarea) {
-        textarea.focus()
-        const end = textarea.value.length
-        textarea.setSelectionRange(end, end)
-      }
-    } else {
-      queueComposerFocus()
-    }
+    // 在首帧同步聚焦，避免原生 autoFocus 在焦点保护判断之前抢走标签键盘导航。
+    if (autoFocus) setQuietAutoFocus(true)
+    if (document.activeElement !== textareaRef.current) queueComposerFocus()
     return unregister
   }, [autoFocus, previewOpen])
 
@@ -267,7 +259,6 @@ export function AiChatComposer({
               onSteer={onSteer}
               onStop={onStop}
               running={running}
-              autoFocus={autoFocus}
               textareaRef={textareaRef}
               onPaste={handlePaste}
               onFocus={() => setIsFocused(true)}

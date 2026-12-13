@@ -92,7 +92,7 @@ for (const lang of ["zh", "en"] as const) {
           await page.screenshot({ path: join(shotsDir, `${shotTag}-queue-${lang}-${size.width}x${size.height}.png`) })
         }
         const tag = `${lang} ${size.width}x${size.height}`
-        const header = await boxOf(page, '[data-testid="chat-breadcrumb"]', "header")
+        const header = await boxOf(page, '[data-testid="chat-stage-header"]')
         expect(header, `${tag} chat header`).not.toBeNull()
         const headerBottom = header!.y + header!.height
         const approvalBoxes: Box[] = []
@@ -247,7 +247,7 @@ async function enqueue(page: Page, composer: ReturnType<Page["locator"]>, text: 
 
 /** 审批三钮都在视口内、在聊天顶栏下方、中心点到的是按钮本身（没被排队区 / 输入框 / 托盘盖住）。 */
 async function expectApprovalReachable(page: Page, tag: string, size: { width: number; height: number }) {
-  const header = await boxOf(page, '[data-testid="chat-breadcrumb"]', "header")
+  const header = await boxOf(page, '[data-testid="chat-stage-header"]')
   const headerBottom = header ? header.y + header.height : 0
   for (const id of ["approval-session", "approval-deny", "approval-allow"]) {
     const button = page.locator(`[data-testid="${id}"]`)

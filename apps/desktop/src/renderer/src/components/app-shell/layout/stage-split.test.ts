@@ -52,8 +52,9 @@ test("待验收闸不缩，先裁会话题", () => {
 
 test("项目、标签与操作同在 48px 顶栏；窗口标题栏与抽屉偏移不随标签移动", () => {
   assert.match(header, /data-testid="chat-stage-header"[\s\S]*?h-12/)
-  assert.ok(header.includes("<SessionTabStrip />"))
+  assert.match(header, /<SessionTabStrip stacked=\{stackedTabs\} \/>/)
   assert.ok(!stage.includes("<SessionTabStrip />"))
   assert.match(header, /state\.workspaceId === workspaceId/)
   assert.match(header, /hasProjectTabs && sessionId !== null/)
+  assert.match(header, /stackedTabs = hasProjectTabs && shortWindow/)
 })

@@ -5,6 +5,7 @@ import { displaySessionTitle } from "@renderer/lib/session-title"
 import { useChatStore } from "@renderer/stores/chat-store"
 import { useSessionTabsStore } from "@renderer/stores/session-tabs-store"
 import { useSessionActivity } from "@renderer/components/ai-chat/sidebar/use-session-activity"
+import { focusComposerEnd } from "@renderer/hooks/composer-focus"
 import { nextSessionPreview } from "@renderer/hooks/session-tabs/session-tabs-logic"
 import {
   beginCloseSessionTab,
@@ -15,7 +16,7 @@ import {
 import { ConfirmDialog } from "@renderer/components/app-pages/confirm-dialog"
 import { cx } from "@/utils/cx"
 
-export function SessionTabStrip() {
+export function SessionTabStrip({ stacked }: { stacked: boolean }) {
   const t = useT()
   const workspaceId = useChatStore((s) => s.workspaceId)
   const tabIds = useSessionTabsStore((s) => s.tabIds)
@@ -23,7 +24,7 @@ export function SessionTabStrip() {
   if (!tabIds.length) return null
   return (
     <>
-      <SessionRail key={workspaceId} tabIds={tabIds} />
+      <SessionRail key={workspaceId} tabIds={tabIds} stacked={stacked} />
       <ConfirmDialog
         open={pendingCloseId != null}
         title={t("chat.sessionTabs.draftConfirm")}
@@ -40,7 +41,7 @@ export function SessionTabStrip() {
   )
 }
 
-function SessionRail({ tabIds }: { tabIds: string[] }) {
+function SessionRail({ tabIds, stacked }: { tabIds: string[]; stacked: boolean }) {
   const t = useT()
   const active = useChatStore((s) => s.sessionId)
   const title = useChatStore((s) => s.sessionTitle)
@@ -87,7 +88,7 @@ function SessionRail({ tabIds }: { tabIds: string[] }) {
     observer.observe(node)
     for (const child of node.children) observer.observe(child)
     return () => observer.disconnect()
-  }, [active, tabIds, preview])
+  }, [active, tabIds, preview, stacked])
 
   return (
     <div
@@ -96,7 +97,17 @@ function SessionRail({ tabIds }: { tabIds: string[] }) {
       role="tablist"
       aria-label={t("chat.sessionTabs.label")}
       onKeyDown={navigateTabs}
-      className="flex h-9 min-w-0 flex-1 items-center gap-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none]"
+      onPointerDownCapture={(event) => {
+        // 点击已经由键盘聚焦的按钮时，Chromium 仍可能匹配 :focus-visible。
+        event.currentTarget.dataset.sessionPointer = "true"
+      }}
+      onBlurCapture={(event) => {
+        delete event.currentTarget.dataset.sessionPointer
+      }}
+      className={cx(
+        "flex h-9 min-w-0 items-center gap-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none]",
+        stacked ? "absolute inset-x-0 top-12 border-b border-separator-border/60 px-2" : "flex-1"
+      )}
     >
       {(preview ? [...tabIds, preview] : tabIds).map((id) => {
         const name = id === active
@@ -108,6 +119,7 @@ function SessionRail({ tabIds }: { tabIds: string[] }) {
             sessionId={id}
             label={displaySessionTitle(name, t("chat.newAgent"))}
             active={active === id}
+            stacked={stacked}
             preview={preview === id}
           />
         )
@@ -118,6 +130,7 @@ function SessionRail({ tabIds }: { tabIds: string[] }) {
 
 // 导航只移动焦点，Enter / Space 才切会话，避免浏览标题时抢走输入焦点。
 function navigateTabs(event: KeyboardEvent<HTMLDivElement>) {
+  delete event.currentTarget.dataset.sessionPointer
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
   const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'))
   const index = tabs.indexOf(event.target as HTMLButtonElement)
@@ -138,11 +151,13 @@ function SessionTabChip({
   sessionId,
   label,
   active,
+  stacked,
   preview
 }: {
   sessionId: string
   label: string
   active: boolean
+  stacked: boolean
   preview: boolean
 }) {
   const t = useT()
@@ -161,7 +176,12 @@ function SessionTabChip({
       data-active={active}
       data-preview={preview}
       className={cx(
-        "group relative flex h-7 min-w-0 max-w-[min(7.25rem,100%)] shrink-0 @[36rem]/header:max-w-[min(13rem,100%)] items-center rounded-lg pr-1",
+        "group relative flex h-7 min-w-0 shrink-0 items-center rounded-lg pr-1",
+        // 窄栏优先保留当前标题；477px 聊天列的 357px 轨道仍可并排放下三项。
+        "max-w-[min(13rem,100%)]",
+        !stacked && (active
+          ? "@max-[36rem]/header:max-w-[min(9.5rem,100%)]"
+          : "@max-[36rem]/header:max-w-[min(6.125rem,100%)]"),
         active
           ? "bg-background-secondary-default text-text-primary ring-1 ring-separator-border/70 ring-inset"
           : "text-text-secondary hover:bg-background-secondary-hover hover:text-text-primary",
@@ -172,9 +192,13 @@ function SessionTabChip({
         type="button"
         role="tab"
         aria-selected={active}
-        className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md px-2 text-left text-body-2-medium focus-ring focus-visible:ring-inset focus-visible:ring-offset-0"
-        onClick={() => {
+        className={cx(
+          "flex h-full min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md px-2 text-left text-body-2-medium focus-ring focus-visible:ring-inset focus-visible:ring-offset-0",
+          !stacked && "@max-[36rem]/header:gap-1 @max-[36rem]/header:px-1.5"
+        )}
+        onClick={(event) => {
           if (!active) void selectSessionTab(sessionId)
+          else if (event.detail > 0) focusComposerEnd()
         }}
         title={description}
         aria-label={description}
@@ -184,7 +208,10 @@ function SessionTabChip({
             <span className={cx("size-2 rounded-full", waitingReview ? "bg-chart-warning" : "bg-accent-500")} />
           </span>
         ) : (
-          <Icon aria-hidden="true" className="size-3.5 shrink-0" />
+          <Icon
+            aria-hidden="true"
+            className={cx("size-3.5 shrink-0", !stacked && !active && !preview && "@max-[36rem]/header:hidden")}
+          />
         )}
         <span data-testid={active ? "chat-breadcrumb-title" : undefined} className={cx("block truncate", active && "font-semibold")}>
           {label}
@@ -200,7 +227,14 @@ function SessionTabChip({
             "grid size-5 shrink-0 cursor-pointer place-items-center rounded-md text-text-secondary hover:bg-background-tertiary-default hover:text-text-primary focus-ring",
             !active && "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100"
           )}
-          onClick={() => void beginCloseSessionTab(sessionId)}
+          onClick={(event) => {
+            const keyboard = event.detail === 0 && document.activeElement === event.currentTarget
+            void beginCloseSessionTab(sessionId)
+            // 未确认的关闭不会移除标签。最后一个后台快捷入口消失时没有会话切换来接力焦点。
+            if (keyboard && !active && !useSessionTabsStore.getState().tabIds.length) {
+              focusComposerEnd()
+            }
+          }}
         >
           <RiCloseLine className="size-3.5" aria-hidden="true" />
         </button>
