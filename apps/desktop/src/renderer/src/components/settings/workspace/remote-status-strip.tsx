@@ -77,6 +77,7 @@ export function RemoteStatusStrip() {
 
   return (
     <div
+      data-remote-status-strip=""
       className={`mb-2 flex min-h-10 shrink-0 items-center justify-between gap-3 rounded-2xl border px-3.5 py-1 text-caption-2-medium text-text-secondary select-none backdrop-blur-md transition-colors ${containerToneClass}`}
       title={isDisconnected ? t("settings.workspace.sshDisconnectedHint") : undefined}
     >

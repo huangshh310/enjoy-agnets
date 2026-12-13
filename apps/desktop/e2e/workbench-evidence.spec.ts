@@ -150,7 +150,7 @@ async function capture(page: Page, fixture: Fixture, state: string, focus?: Loca
   const { lang, theme, width, height } = fixture
   const file = `${lang}-${theme}-${width}x${height}-${state}.png`
   await page.evaluate(async () => { await document.fonts.ready })
-  if (state === "project-picker" || state === "sidebar-overlay") {
+  if (state === "project-picker" || state === "sidebar-overlay" || state === "wide-conversation") {
     // 等选中后滚动定位提示结束再截常态；保留实际键盘焦点环和产品的减少动态效果设置。
     await expect(page.locator('[data-session-scroll-flash="true"]')).toHaveCount(0)
   }
@@ -241,6 +241,18 @@ test("工作台云端验收：中文项目和会话、英文深色键盘关闭�
     await expect(page.locator('[data-session-surface="tree"][data-active="true"]')).toBeInViewport()
     await expect(page.getByTestId("pane-pick-desktop")).toBeInViewport({ ratio: 1 })
     await expectHeaderGeometry(page, wideTitles.length, false)
+    // Classic docked chat shares one seam; the app rail stays outside the inset surface.
+    const nav = page.getByTestId("nav-card")
+    const stage = page.locator('[data-chat-stage="true"]')
+    await expect.poll(async () => {
+      const [n, content, work] = await Promise.all([
+        nav.boundingBox(), nav.locator("[data-nav-context]").boundingBox(), stage.boundingBox()
+      ])
+      if (!n || !content || !work) return false
+      return Math.abs(content.x + content.width - work.x) <= 1 && content.x > n.x &&
+        Math.abs(content.y - work.y) <= 1 && Math.abs(content.height - work.height) <= 1
+    }).toBe(true)
+    await expect(stage).toHaveCSS("border-top-left-radius", "0px")
     const title = page.getByTestId("chat-breadcrumb-title")
     await expect(title).toHaveText(wideTitles[wideTitles.length - 1]!)
     await expect.poll(() => title.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
@@ -249,6 +261,22 @@ test("工作台云端验收：中文项目和会话、英文深色键盘关闭�
     await expect(emptyHeading.getByText("Orbit Studio", { exact: true })).toBeVisible()
     await expect(emptyHeading.getByText("描述你想完成的事，或从下方示例开始。", { exact: true })).toBeVisible()
     shots.push(await capture(page, wide, "project-picker"))
+    // 对照上游主场景：关闭 Inspector 时对话仍连到同一条缝，输入区确实拿回空间。
+    const composer = page.getByTestId("composer-input")
+    const toggle = page.getByTestId("right-pane-toggle")
+    const before = await composer.boundingBox()
+    if (!before) throw new Error("Composer unavailable before closing the inspector")
+    await toggle.click()
+    await expect(toggle).toHaveAttribute("aria-pressed", "false")
+    await expect.poll(async () => (await composer.boundingBox())?.width ?? 0).toBeGreaterThan(before.width)
+    await expect.poll(async () => {
+      const [content, work] = await Promise.all([
+        nav.locator("[data-nav-context]").boundingBox(), stage.boundingBox()
+      ])
+      return !!content && !!work && Math.abs(content.x + content.width - work.x) <= 1
+    }).toBe(true)
+    await page.mouse.move(1, 1)
+    shots.push(await capture(page, wide, "wide-conversation"))
     await exerciseDockedSidebar(page)
   })
   await withWorkbench(narrow, async (page) => {
@@ -272,6 +300,7 @@ test("工作台云端验收：中文项目和会话、英文深色键盘关闭�
     await expectHeaderGeometry(page, narrowTitles.length, false)
     await page.setViewportSize({ width: narrow.width, height: narrow.height })
     await expectHeaderGeometry(page, narrowTitles.length, true)
+    await expect(page.locator('[data-chat-stage="true"]')).not.toHaveCSS("border-top-left-radius", "0px")
     await expect(active).toHaveAttribute("data-session-id", id)
     const emptyHeading = page.getByTestId("empty-session-heading")
     await expect(emptyHeading.getByRole("heading", { level: 1 })).toBeVisible()

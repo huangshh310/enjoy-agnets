@@ -124,7 +124,7 @@ export function NavCard({
       role={overlay ? "dialog" : undefined}
       aria-modal={overlay ? true : undefined}
       aria-label={overlay ? t("chat.collapseSidebar") : undefined}
-      style={{ width: collapsed ? NAV_CARD_COLLAPSED_PX : NAV_CARD_EXPANDED_PX }}
+      style={{ width: collapsed ? NAV_CARD_COLLAPSED_PX : `var(--workbench-nav-width, ${NAV_CARD_EXPANDED_PX}px)` }}
       className={
         overlay
           ? "absolute inset-y-0 left-0 z-50 flex shrink-0 overflow-hidden rounded-3xl border border-border-button-white bg-background-secondary-default shadow-card"
