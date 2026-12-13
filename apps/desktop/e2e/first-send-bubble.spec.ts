@@ -50,18 +50,18 @@ test("新建对话首次发送后主区出现气泡，且跨会话仍弹审批�
 
     await window.locator('[data-testid="sidebar-new-session"]').click()
     const stage = window.locator('[data-chat-stage="true"]')
-    await expect(stage).toContainText(/在 .* 里做什么|What should we do/, { timeout: 15_000 })
+    await expect(stage.getByTestId("empty-session-heading").getByRole("heading", { level: 1 })).toBeVisible({ timeout: 15_000 })
 
     await sendComposer(window, composer, "hello from new chat")
     await expect(stage.locator("[data-thread-message]").first()).toBeVisible({ timeout: 20_000 })
     await expect(stage).toContainText("hello from new chat")
-    await expect(stage).not.toContainText(/What should we do in|在 .* 里做什么/)
+    await expect(stage.getByTestId("empty-session-heading")).toHaveCount(0)
 
     await window.locator('[data-testid="sidebar-new-session"]').click()
-    await expect(stage).toContainText(/在 .* 里做什么|What should we do/, { timeout: 15_000 })
+    await expect(stage.getByTestId("empty-session-heading").getByRole("heading", { level: 1 })).toBeVisible({ timeout: 15_000 })
     await sendComposer(window, composer, "desktop catchup notes")
     await expect(stage).toContainText("desktop catchup notes", { timeout: 20_000 })
-    await expect(stage).not.toContainText(/What should we do in|在 .* 里做什么/)
+    await expect(stage.getByTestId("empty-session-heading")).toHaveCount(0)
     await expect(window.locator('[data-testid="approval-deny"]')).toBeVisible({ timeout: 20_000 })
   } finally {
     // 跨会话仍有待审批，裸 close 会撞退出确认框挂满超时。
@@ -107,7 +107,7 @@ test("新对话创建窗内立刻发送：气泡仍要出现，不能吞掉输�
     const stage = window.locator('[data-chat-stage="true"]')
     await expect(stage.locator("[data-thread-message]").first()).toBeVisible({ timeout: 20_000 })
     await expect(stage).toContainText("hello during create")
-    await expect(stage).not.toContainText(/What should we do in|在 .* 里做什么/)
+    await expect(stage.getByTestId("empty-session-heading")).toHaveCount(0)
   } finally {
     // 跨会话仍有待审批，裸 close 会撞退出确认框挂满超时。
     await closeForRelaunch(app)
@@ -159,7 +159,7 @@ test("新对话创建窗内带附件首发：气泡要带附件，不能丢掉",
     await expect(stage.locator("[data-thread-message]").first()).toBeVisible({ timeout: 20_000 })
     await expect(stage).toContainText("read this")
     await expect(stage).toContainText("attached:note.txt")
-    await expect(stage).not.toContainText(/What should we do in|在 .* 里做什么/)
+    await expect(stage.getByTestId("empty-session-heading")).toHaveCount(0)
   } finally {
     // 跨会话仍有待审批，裸 close 会撞退出确认框挂满超时。
     await closeForRelaunch(app)
@@ -214,7 +214,7 @@ test("新对话后不必点输入框，直接打字回车就能发出", async ()
       await window.keyboard.press("Enter")
       await expect(stage.locator("[data-thread-message]").first()).toBeVisible({ timeout: 20_000 })
       await expect(stage).toContainText(text)
-      await expect(stage).not.toContainText(/What should we do in|在 .* 里做什么/)
+      await expect(stage.getByTestId("empty-session-heading")).toHaveCount(0)
     }
   } finally {
     // 跨会话仍有待审批，裸 close 会撞退出确认框挂满超时。

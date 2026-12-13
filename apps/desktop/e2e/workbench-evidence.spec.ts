@@ -150,7 +150,7 @@ async function capture(page: Page, fixture: Fixture, state: string, focus?: Loca
   const { lang, theme, width, height } = fixture
   const file = `${lang}-${theme}-${width}x${height}-${state}.png`
   await page.evaluate(async () => { await document.fonts.ready })
-  if (state === "project-picker" || state === "sidebar-overlay") {
+  if (state === "project-picker" || state === "sidebar-overlay" || state === "wide-conversation") {
     // 等选中后滚动定位提示结束再截常态；保留实际键盘焦点环和产品的减少动态效果设置。
     await expect(page.locator('[data-session-scroll-flash="true"]')).toHaveCount(0)
   }
@@ -184,10 +184,14 @@ async function exerciseDockedSidebar(page: Page) {
   await expect(dialog).toHaveCount(0)
   const row = page.locator('[data-session-surface="tree"][data-active="true"]')
   const menu = row.getByTestId("session-row-menu")
-  await row.locator(":scope > button").first().focus()
+  const select = row.locator(":scope > button").first()
+  const title = select.locator("span.truncate")
+  const idle = await title.boundingBox()
+  await select.focus()
   await page.keyboard.press("Tab")
   await expect(menu).toBeFocused()
   await expect(menu).toHaveCSS("opacity", "1")
+  expect(await title.boundingBox()).toEqual(idle)
 }
 
 async function exerciseSidebarOverlay(page: Page, takeScreenshot: () => Promise<void>) {
@@ -204,6 +208,13 @@ async function exerciseSidebarOverlay(page: Page, takeScreenshot: () => Promise<
     el.contains(document.activeElement)
   )).toBe(true)
   expect((await composer.boundingBox())?.width).toBeCloseTo(before.width, 0)
+  const toolbar = nav.getByTestId("sidebar-command-bar")
+  const workspace = toolbar.getByRole("button", { name: "Orbit Studio", exact: true })
+  const create = toolbar.getByTestId("sidebar-new-session")
+  const [w, n] = await Promise.all([workspace.boundingBox(), create.boundingBox()])
+  if (!w || !n) throw new Error("Missing workspace and new session controls")
+  expect(n.x - (w.x + w.width)).toBeGreaterThanOrEqual(3)
+  expect(n.width).toBeGreaterThanOrEqual(32)
   await page.mouse.move(1, 1)
   await takeScreenshot()
   await page.keyboard.press("Escape")
@@ -220,6 +231,50 @@ async function exerciseSidebarOverlay(page: Page, takeScreenshot: () => Promise<
   }
 }
 
+async function exerciseInspectorReopen(page: Page, fixture: Fixture) {
+  const host = page.getByTestId("inspector-host")
+  const shell = page.getByTestId("right-pane-shell")
+  const strip = shell.getByTestId("right-pane-tab-strip")
+  const zh = fixture.lang === "zh"
+  const context = zh ? "上下文" : "Context"
+  const files = zh ? "文件" : "Files"
+  const add = strip.getByRole("button", { name: zh ? "打开面板" : "Open a pane", exact: true })
+  // 同类标签保留独立 ID；宽窗已经从工作台打开首个工具。
+  const titles = [context, files, context, files, context, files]
+  const added = zh ? titles.slice(1) : titles
+  for (const title of added) {
+    await add.click()
+    await page.getByRole("menuitem").filter({ has: page.getByText(title, { exact: true }) }).click()
+    await expect(page.getByRole("menu")).toHaveCount(0)
+  }
+  const labels = strip.locator("button[data-pane-tab-id]")
+  const current = labels.and(strip.locator('[aria-current="true"]'))
+  await expect(labels).toHaveCount(titles.length)
+  await expect(current).toHaveText(files)
+  const ids = await labels.evaluateAll((buttons) => buttons.map((button) => button.getAttribute("data-pane-tab-id")))
+  expect(ids.every(Boolean) && new Set(ids).size === titles.length).toBe(true)
+  const chooser = shell.getByTestId("right-pane-hidden-tabs")
+  await chooser.focus()
+  await page.keyboard.press("Enter")
+  const hidden = page.getByRole("menu").locator("[data-hidden-pane-id]").first()
+  await expect(hidden).toBeFocused()
+  const activeId = await hidden.getAttribute("data-hidden-pane-id")
+  if (!activeId) throw new Error("Missing hidden tool")
+  await page.keyboard.press("Enter")
+  await expect(current).toHaveAttribute("data-pane-tab-id", activeId)
+  await expect(current).toBeFocused()
+  const toggle = page.getByTestId("right-pane-toggle")
+  if (zh) await toggle.click()
+  else await page.keyboard.press("Escape")
+  await expect(host).toHaveAttribute("inert", "")
+  await toggle.click()
+  await expect(host).not.toHaveAttribute("inert", "")
+  await expect(current).toHaveAttribute("data-pane-tab-id", activeId)
+  expect(await labels.evaluateAll((buttons) => buttons.map((button) => button.getAttribute("data-pane-tab-id")))).toEqual(ids)
+  await expect(current).toBeInViewport({ ratio: 0.98 })
+  await expect(chooser).toBeInViewport({ ratio: 1 })
+}
+
 test("工作台云端验收：中文项目和会话、英文深色键盘关闭与焦点返回", async () => {
   test.skip(process.env.ENJOY_E2E_WORKBENCH_EVIDENCE !== "1", "Opt-in Workbench evidence only")
   test.setTimeout(150_000)
@@ -230,11 +285,66 @@ test("工作台云端验收：中文项目和会话、英文深色键盘关闭�
     await expect(page.locator('[data-session-surface="tree"][data-active="true"]')).toBeInViewport()
     await expect(page.getByTestId("pane-pick-desktop")).toBeInViewport({ ratio: 1 })
     await expectHeaderGeometry(page, wideTitles.length, false)
+    // Classic docked chat shares one seam; the app rail stays outside the inset surface.
+    const nav = page.getByTestId("nav-card")
+    const stage = page.locator('[data-chat-stage="true"]')
+    await expect.poll(async () => {
+      const [n, content, work] = await Promise.all([
+        nav.boundingBox(), nav.locator("[data-nav-context]").boundingBox(), stage.boundingBox()
+      ])
+      if (!n || !content || !work) return false
+      return Math.abs(content.x + content.width - work.x) <= 1 && content.x > n.x &&
+        Math.abs(content.y - work.y) <= 1 && Math.abs(content.height - work.height) <= 1
+    }).toBe(true)
+    await expect(stage).toHaveCSS("border-top-left-radius", "0px")
     const title = page.getByTestId("chat-breadcrumb-title")
     await expect(title).toHaveText(wideTitles[wideTitles.length - 1]!)
     await expect.poll(() => title.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+    const emptyHeading = page.getByTestId("empty-session-heading")
+    await expect(emptyHeading.getByRole("heading", { level: 1 })).toHaveText("要做什么？")
+    await expect(emptyHeading.getByText("Orbit Studio", { exact: true })).toBeVisible()
+    await expect(emptyHeading.getByText("描述你想完成的事，或从下方示例开始。", { exact: true })).toBeVisible()
     shots.push(await capture(page, wide, "project-picker"))
+    // 对照上游主场景：关闭 Inspector 时对话仍连到同一条缝，输入区确实拿回空间。
+    const composer = page.getByTestId("composer-input")
+    const toggle = page.getByTestId("right-pane-toggle")
+    const inputShell = stage.locator("[data-composer-shell]")
+    await expect(composer).toHaveCSS("min-height", "48px")
+    await expect(inputShell).toHaveCSS("border-top-left-radius", "12px")
+    await expect(inputShell).toHaveCSS("background-color", await stage.evaluate((el) => getComputedStyle(el).backgroundColor))
+    await expect(page.getByTestId("composer-surface-toggle")).toBeInViewport({ ratio: 1 })
+    const before = await composer.boundingBox()
+    if (!before) throw new Error("Composer unavailable before closing the inspector")
+    await toggle.click()
+    await expect(toggle).toHaveAttribute("aria-pressed", "false")
+    await expect.poll(async () => (await composer.boundingBox())?.width ?? 0).toBeGreaterThan(before.width)
+    await expect.poll(async () => {
+      const [content, work] = await Promise.all([
+        nav.locator("[data-nav-context]").boundingBox(), stage.boundingBox()
+      ])
+      return !!content && !!work && Math.abs(content.x + content.width - work.x) <= 1
+    }).toBe(true)
+    await page.mouse.move(1, 1)
+    shots.push(await capture(page, wide, "wide-conversation"))
+    // 同一个输入框随布局过断点，不丢字或焦点，也不会在空态再挂一份。
+    await composer.fill("保留在同一个输入框的草稿")
+    await expect(composer).toBeFocused()
+    await page.setViewportSize({ width: 899, height: wide.height })
+    await expect(composer).toHaveCSS("min-height", "72px")
+    await expect(composer).toHaveValue("保留在同一个输入框的草稿")
+    await expect(composer).toBeFocused()
+    await page.setViewportSize({ width: wide.width, height: wide.height })
+    await expect(composer).toHaveCSS("min-height", "48px")
+    await expect(composer).toHaveValue("保留在同一个输入框的草稿")
+    await expect(composer).toBeFocused()
+    await composer.clear()
     await exerciseDockedSidebar(page)
+    await toggle.click()
+    await expect(toggle).toHaveAttribute("aria-pressed", "true")
+    const shell = page.getByTestId("right-pane-shell")
+    await shell.getByTestId("pane-pick-context").click()
+    await exerciseInspectorReopen(page, wide)
+    shots.push(await capture(page, wide, "inspector-tabs-overflow"))
   })
   await withWorkbench(narrow, async (page) => {
     await expectHeaderGeometry(page, narrowTitles.length, true, true)
@@ -249,6 +359,8 @@ test("工作台云端验收：中文项目和会话、英文深色键盘关闭�
     shots.push(await capture(page, narrow, "close-focused", close))
     await page.keyboard.press("Enter")
     shots.push(await capture(page, narrow, "picker-return", context))
+    await exerciseInspectorReopen(page, narrow)
+    shots.push(await capture(page, narrow, "inspector-tabs-overflow"))
   }, async (page) => {
     const active = page.locator('[data-testid="session-tab"][data-active="true"]')
     const id = await active.getAttribute("data-session-id")
@@ -257,7 +369,13 @@ test("工作台云端验收：中文项目和会话、英文深色键盘关闭�
     await expectHeaderGeometry(page, narrowTitles.length, false)
     await page.setViewportSize({ width: narrow.width, height: narrow.height })
     await expectHeaderGeometry(page, narrowTitles.length, true)
+    await expect(page.locator('[data-chat-stage="true"]')).not.toHaveCSS("border-top-left-radius", "0px")
     await expect(active).toHaveAttribute("data-session-id", id)
+    const emptyHeading = page.getByTestId("empty-session-heading")
+    await expect(emptyHeading.getByRole("heading", { level: 1 })).toBeVisible()
+    await expect(emptyHeading.getByText("Orbit Studio", { exact: true })).toBeHidden()
+    await expect(emptyHeading.getByText("Describe what you want to accomplish, or pick an example below.", { exact: true })).toBeHidden()
+    await expect(page.getByTestId("composer-input")).toHaveCSS("min-height", "72px")
     shots.push(await capture(page, narrow, "chat-tabs"))
     await exerciseSidebarOverlay(page, async () => {
       shots.push(await capture(page, narrow, "sidebar-overlay"))

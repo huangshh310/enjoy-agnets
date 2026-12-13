@@ -1,8 +1,8 @@
 /**
  * 右栏顶栏：已开标签、+ 再开一项、收起。
  */
-import { useLayoutEffect, useRef } from "react"
-import { RiAddLine, RiCloseLine, RiContractRightLine } from "@remixicon/react"
+import { useLayoutEffect, useRef, useState } from "react"
+import { RiAddLine, RiArrowDownSLine, RiCloseLine, RiContractRightLine } from "@remixicon/react"
 import { QuietIconButton } from "@/components/base/buttons/quiet-icon-button"
 import {
   DropdownMenu,
@@ -15,6 +15,7 @@ import { useT } from "@renderer/i18n"
 import { useSettingsSnapshot } from "@renderer/hooks/use-settings-snapshot"
 import { PANE_FOCUS, getRightPaneTools, toolDef } from "./constants"
 import { PaneWidthToggle } from "./pane-width-toggle"
+import { revealPaneTab, usePaneTabOverflow } from "./use-pane-tab-overflow"
 import type { RightPaneKind, RightPaneTab } from "./right-pane.types"
 
 export function RightPaneChrome({
@@ -40,6 +41,24 @@ export function RightPaneChrome({
   const { data } = useSettingsSnapshot()
   const tools = getRightPaneTools(t, data?.preferences.keybindings ?? [])
   const rail = useRef<HTMLDivElement>(null)
+  const hiddenIds = usePaneTabOverflow(rail, tabs)
+  const [menuIds, setMenuIds] = useState<string[] | null>(null)
+  const selectedFromMenu = useRef<string | null>(null)
+
+  function returnFromMenu(event: Event) {
+    const selected = selectedFromMenu.current
+    selectedFromMenu.current = null
+    setMenuIds(null)
+    const strip = rail.current
+    const id = selected ?? activeId
+    if (!strip || !id || (!selected && hiddenIds.length)) return
+    const target = Array.from(strip.querySelectorAll<HTMLButtonElement>("button[data-pane-tab-id]"))
+      .find((tab) => tab.dataset.paneTabId === id)
+    if (!target?.parentElement || strip.closest("[inert]")) return
+    event.preventDefault()
+    revealPaneTab(strip, target.parentElement)
+    target.focus({ preventScroll: true })
+  }
   useLayoutEffect(() => {
     const strip = rail.current
     if (!strip) return
@@ -57,13 +76,7 @@ export function RightPaneChrome({
     const strip = rail.current
     const selected = strip?.querySelector<HTMLElement>("[data-pane-tab-active]")
     if (!strip || !selected) return
-    const reveal = () => {
-      const viewport = strip.getBoundingClientRect()
-      if (!viewport.width) return
-      const tab = selected.getBoundingClientRect()
-      if (tab.left < viewport.left) strip.scrollLeft += tab.left - viewport.left
-      else if (tab.right > viewport.right) strip.scrollLeft += tab.right - viewport.right
-    }
+    const reveal = () => revealPaneTab(strip, selected)
     reveal()
     // Reveal the active tool after a resize without moving focus or scrolling the drawer.
     const observer = new ResizeObserver(reveal)
@@ -84,6 +97,7 @@ export function RightPaneChrome({
           return (
             <div
               key={tab.id}
+              data-pane-tab-entry={tab.id}
               data-pane-tab-active={selected ? "" : undefined}
               className={cx(
                 "group flex h-7 max-w-32 shrink-0 items-center gap-0.5 rounded-md border pl-1.5 pr-0.5",
@@ -117,10 +131,9 @@ export function RightPaneChrome({
             </div>
           )
         })}
-      </div>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <QuietIconButton icon={RiAddLine} aria-label={t("chat.openPane")} />
+          <QuietIconButton icon={RiAddLine} className="shrink-0" aria-label={t("chat.openPane")} />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-56">
           {tools.map((tool) => {
@@ -135,6 +148,36 @@ export function RightPaneChrome({
           })}
         </DropdownMenuContent>
       </DropdownMenu>
+      </div>
+      {hiddenIds.length || menuIds ? (
+        <DropdownMenu onOpenChange={(open) => { if (open) setMenuIds(hiddenIds) }}>
+          <DropdownMenuTrigger asChild>
+            <QuietIconButton
+              icon={RiArrowDownSLine}
+              className="shrink-0"
+              aria-label={t("chat.hiddenPaneTabs")}
+              data-testid="right-pane-hidden-tabs"
+            />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" onCloseAutoFocus={returnFromMenu}>
+            {(menuIds ?? hiddenIds).map((id) => {
+              const tab = tabs.find((item) => item.id === id)
+              if (!tab) return null
+              const def = toolDef(tab.kind, t)
+              const Icon = def.icon
+              return (
+                <DropdownMenuItem key={id} data-hidden-pane-id={id} onSelect={() => {
+                  selectedFromMenu.current = id
+                  onSelect(id)
+                }}>
+                  <Icon className="size-4" aria-hidden />
+                  {def.label}
+                </DropdownMenuItem>
+              )
+            })}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
       <PaneWidthToggle maximized={maximized} onToggle={onToggleWidth} />
       <QuietIconButton icon={RiContractRightLine} aria-label={t("chat.collapsePane")} onClick={onCollapse} />
     </div>

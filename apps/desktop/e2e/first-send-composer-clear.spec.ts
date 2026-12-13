@@ -135,7 +135,7 @@ async function attachReadmeChip(window: Page): Promise<void> {
 async function newChat(window: Page): Promise<void> {
   await window.locator('[data-testid="sidebar-new-session"]').click()
   const stage = window.locator('[data-chat-stage="true"]')
-  await expect(stage).toContainText(/在 .* 里做什么|What should we do/, { timeout: 15_000 })
+  await expect(stage.getByTestId("empty-session-heading").getByRole("heading", { level: 1 })).toBeVisible({ timeout: 15_000 })
   await waitSendReady(window)
   await window.locator('[data-testid="composer-input"]').click()
 }

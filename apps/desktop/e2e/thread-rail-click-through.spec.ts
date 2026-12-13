@@ -197,16 +197,44 @@ test("刻度本身仍可用：真实鼠标悬停出预览卡，点击滚到对�
       }, { capture: true, once: true })
       return result
     })
+    const scrollTrace = await scroller.evaluateHandle((el) => {
+      const samples = [{ ms: 0, top: el.scrollTop, height: el.scrollHeight }]
+      const started = performance.now()
+      const record = () => {
+        if (samples.length < 64) samples.push({
+          ms: Math.round(performance.now() - started),
+          top: el.scrollTop,
+          height: el.scrollHeight
+        })
+      }
+      el.addEventListener("scroll", record, { passive: true })
+      return { samples, stop: () => el.removeEventListener("scroll", record) }
+    })
     await clickCenter(window, tick)
     const delivery = await click.jsonValue()
     await click.dispose()
     expect(delivery, `physical click should reach the hovered tick: ${delivery.target}`).toMatchObject({ trusted: true, hitTick: true })
-    await expect
-      .poll(async () => {
-        const position = await threadPosition(scroller, firstSelector)
-        return position.visible || position
-      }, { timeout: 8_000, message: "clicked tick should scroll to the first message" })
-      .toBe(true)
+    try {
+      await expect
+        .poll(async () => {
+          const position = await threadPosition(scroller, firstSelector)
+          if (!position.visible) return position
+          // A transient first frame is not a completed jump. The captured failure
+          // hit the target and then drifted away within the follow animation.
+          await window.waitForTimeout(600)
+          const settled = await threadPosition(scroller, firstSelector)
+          return settled.visible || settled
+        }, { timeout: 8_000, message: "clicked tick should scroll to the first message" })
+        .toBe(true)
+    } catch (error) {
+      // A delivered click can still be ignored or be followed by a jump back to bottom.
+      const positions = await scrollTrace.evaluate(({ samples }) => samples)
+      console.info("THREAD_RAIL_SCROLL", JSON.stringify(positions))
+      throw error
+    } finally {
+      await scrollTrace.evaluate(({ stop }) => stop())
+      await scrollTrace.dispose()
+    }
     await expect(tick).toHaveAttribute("aria-current", "location")
     await snap(window, "1100x720-rail-tick-click-scrolled")
 

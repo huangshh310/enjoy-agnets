@@ -22,7 +22,6 @@ import {
   DialogTrigger as AriaDialogTrigger,
   Popover as AriaPopover
 } from "react-aria-components"
-import { AppMark } from "@renderer/components/brand/app-mark"
 import { ChevronUpDownSmall } from "@/components/foundations/icons/chevrons"
 import { requestCreateProject } from "@renderer/components/workspace/create-project-open"
 import { loadWorkspace, openFolder, type WorkspaceRow } from "@renderer/hooks/use-agent-session"
@@ -54,7 +53,6 @@ export function WorkspaceDropdownMenu({
   suppressHover?: boolean
   onHoverSuppressionEnd?: () => void
   name?: string
-  initials?: string
 }) {
   const t = useT()
   const navigate = useNavigate()
@@ -103,22 +101,17 @@ export function WorkspaceDropdownMenu({
             if (suppressHover) onHoverSuppressionEnd?.()
           }}
           className={cx(
-            "relative flex min-w-0 cursor-pointer items-center gap-2 rounded-full focus-ring",
-            "before:pointer-events-none before:absolute before:-inset-x-1.5 before:-inset-y-[5px] before:rounded-full before:border-2 before:border-transparent before:transition-colors before:duration-150",
-            !suppressHover && "hover:before:border-border-sidebar-profile-hover",
-            collapsed && "w-9 justify-center gap-0 before:-inset-x-[3px]"
+            "flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md px-1.5 text-left focus-ring focus-visible:ring-inset focus-visible:ring-offset-0",
+            !suppressHover && "hover:bg-background-secondary-hover",
+            collapsed && "w-8 flex-none justify-center gap-0"
           )}
         >
-          <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-accent-500/10 text-accent-500 dark:bg-accent-500/20">
-            <AppMark size={16} />
-          </div>
+          <RiFolderLine className="size-4 shrink-0 text-text-secondary" aria-hidden />
           <Collapsible collapsed={collapsed}>
-            <span className="flex items-center gap-1">
-              <span className="truncate text-body-medium font-medium text-text-primary max-w-[120px]">
-                {displayName}
-              </span>
-              <ChevronUpDownSmall className="size-4 shrink-0 text-foreground-icon-tertiary" />
+            <span title={displayName} className="min-w-0 truncate text-body-medium font-medium text-text-primary">
+              {displayName}
             </span>
+            <ChevronUpDownSmall className="ml-1 size-3.5 shrink-0 text-text-secondary" />
           </Collapsible>
         </AriaButton>
 

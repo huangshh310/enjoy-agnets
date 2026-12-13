@@ -215,6 +215,7 @@ export function AiChatComposer({
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
           data-frost="chip"
+          data-composer-shell=""
           className={cx(
             "@container relative flex min-w-0 flex-col overflow-visible rounded-3xl pt-2",
             trayBudget.reclaimSlack && "pt-0.5",

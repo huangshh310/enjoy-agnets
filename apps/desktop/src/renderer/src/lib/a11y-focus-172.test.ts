@@ -97,9 +97,11 @@ test("base select 触发器用 focus-ring，不再叠 outline-none", () => {
   assert.doesNotMatch(src, /outline-none focus-ring/)
 })
 
-test("C 端活体 workspace-dropdown-menu 触发器用 focus-ring，不再叠 outline-none", () => {
+test("工作区下拉实际按钮保留内嵌 focus-ring，避免被相邻新建按钮截掉", () => {
   const src = read("apps/desktop/src/renderer/src/components/workspace/workspace-dropdown-menu.tsx")
-  assert.match(src, /rounded-full focus-ring/)
-  assert.doesNotMatch(src, /rounded-full outline-none[\s\S]{0,40}focus-ring/)
-  assert.doesNotMatch(src, /outline-none focus-ring/)
+  const trigger = /<AriaButton\b[\s\S]*?className=\{cx\(\s*"([^"]+)"/.exec(src)?.[1]
+  assert.ok(trigger, "workspace selector button class")
+  assert.match(trigger, /\bfocus-ring\b/)
+  assert.match(trigger, /focus-visible:ring-inset/)
+  assert.doesNotMatch(trigger, /outline-none/)
 })

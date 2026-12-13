@@ -1,8 +1,7 @@
 /**
- * 侧栏会话行：左侧 Agent 标、旗标与工作流状态徽章。等你（审批）优先于运行灯；右侧操作菜单。
+ * 侧栏会话行：活动状态与引擎共用左侧槽，标题与右侧操作互不挤压。
  */
-import { RiBookmarkFill } from "@remixicon/react"
-import { LoadingStateGlyph } from "@/components/ai-elements/loading-state"
+import { RiBookmarkFill, RiErrorWarningLine, RiLoader4Line, RiTimeLine } from "@remixicon/react"
 import { cx } from "@/utils/cx"
 import { SessionAgentMark } from "@renderer/components/ai-chat/sidebar/session-agent-mark"
 import { AttachedPrChip } from "@renderer/components/ai-chat/pr-flow"
@@ -28,7 +27,6 @@ export function SidebarSessionRow({
   workflowStatus = null,
   changesSummary = null,
   className,
-  showTimestamp = true,
   nameClassName = "text-caption-2-medium",
   surface = "tree"
 }: SidebarSessionRowProps) {
@@ -38,7 +36,10 @@ export function SidebarSessionRow({
   const label = displaySessionTitle(name, t("chat.newAgent"))
   const time = Number.isFinite(updatedAt) && updatedAt > 0 ? formatTime(updatedAt) : ""
   const tabHint = t("chat.workbenchOpenTabHint", { mod: isApplePlatform() ? "⌘" : "Ctrl" })
-  const rowTitle = [label, time, tabHint].filter(Boolean).join(" · ")
+  const state = activity.waitingReview ? "waiting" : activity.failed ? "failed" : activity.running ? "running" : null
+  const stateLabel = state === "waiting" ? t("chat.workbenchWaiting") : state === "failed"
+    ? t("attention.kind.error") : state === "running" ? t("chat.workbenchRunning") : null
+  const rowTitle = [label, stateLabel, time, tabHint].filter(Boolean).join(" · ")
 
   return (
     <div
@@ -48,7 +49,7 @@ export function SidebarSessionRow({
       data-session-surface={surface}
       data-active={active ? "true" : "false"}
       className={cx(
-        "group/session relative flex h-7 w-full min-w-0 items-center rounded-md",
+        "group/session relative flex h-7 w-full min-w-0 items-center rounded-md pr-1",
         active
           ? "bg-background-tertiary-default text-text-primary"
           : "text-text-secondary hover:bg-background-secondary-hover hover:text-text-primary",
@@ -60,16 +61,15 @@ export function SidebarSessionRow({
         onClick={onSelect}
         title={rowTitle}
         aria-current={active ? "true" : undefined}
-        className={cx(
-          "relative flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 overflow-hidden rounded-md px-1.5 py-0.5 text-left focus-ring focus-visible:z-10 focus-visible:ring-inset focus-visible:ring-offset-0",
-          // 菜单钮叠在时间位置上，不占位；悬停/聚焦时右侧让出菜单钮的宽度（luna z151-2）。
-          "group-hover/session:pr-7 group-focus-within/session:pr-7 group-has-[[data-state=open]]/session:pr-7"
-        )}
+        className="relative flex h-full min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md px-1.5 text-left focus-ring focus-visible:z-10 focus-visible:ring-inset focus-visible:ring-offset-0"
       >
-        <span className={cx("shrink-0", !active && "grayscale group-hover/session:grayscale-0 group-focus-within/session:grayscale-0")}>
-          <SessionAgentMark sessionId={sessionId} size={13} />
+        <span className="relative grid size-4 shrink-0 place-items-center">
+          <span className={cx(state ? "sr-only" : !active && "grayscale")}>
+            <SessionAgentMark sessionId={sessionId} size={13} />
+          </span>
+          {state && stateLabel ? <SessionActivityMark state={state} label={stateLabel} /> : null}
         </span>
-        <SessionRowIdentity label={label} nameClassName={nameClassName} />
+        <SessionRowIdentity label={label} nameClassName={cx(nameClassName, active && "font-semibold")} />
         {flagged ? (
           <span title={t("chat.workbenchFlagged")} className="flex shrink-0 items-center">
             <RiBookmarkFill aria-hidden className="size-3 text-accent-600 dark:text-accent-400" />
@@ -91,20 +91,16 @@ export function SidebarSessionRow({
             ) : null}
           </span>
         ) : null}
-        <SessionRowMeta
-          running={activity.running}
-          waitingLabel={activity.waitingReview ? t("chat.workbenchWaiting") : null}
-          runningLabel={t("chat.workbenchRunning")}
-          failedLabel={activity.failed ? t("attention.kind.error") : null}
-          time={showTimestamp ? time : ""}
-        />
+        {surface === "active" && time && !state ? (
+          <span className={cx(SESSION_TIME_COL_CLASS, "shrink-0 text-caption-2-regular text-text-secondary tabular-nums")}>{time}</span>
+        ) : null}
       </button>
       <SessionRowMenu
         sessionId={sessionId}
         flagged={flagged}
         workflowStatus={workflowStatus}
         onArchive={onArchive}
-        className="absolute right-1 top-1/2 -translate-y-1/2"
+        className="shrink-0"
       />
     </div>
   )
@@ -125,59 +121,17 @@ function SessionRowIdentity({
   )
 }
 
-function SessionRowMeta({
-  running,
-  waitingLabel,
-  runningLabel,
-  failedLabel,
-  time
-}: {
-  running: boolean
-  waitingLabel: string | null
-  runningLabel: string
-  failedLabel: string | null
-  time: string
-}) {
-  const hideTime = "group-hover/session:hidden group-focus-within/session:hidden group-has-[[data-state=open]]/session:hidden"
-  if (waitingLabel) {
-    return (
-      // 等你验收 / 拍板：中性强调色；红点只留给失败（luna #151）。
-      <span
-        data-testid="session-row-waiting"
-        className="size-2 shrink-0 rounded-full bg-accent-500"
-        title={waitingLabel}
-        role="img"
-        aria-label={waitingLabel}
-      />
-    )
-  }
-  if (failedLabel) {
-    return (
-      <span
-        data-testid="session-row-failed"
-        title={failedLabel}
-        aria-label={failedLabel}
-        role="img"
-        className="size-2 shrink-0 rounded-full bg-text-error-primary"
-      />
-    )
-  }
-  if (running) return (
-    <span className="shrink-0" title={runningLabel}>
-      <LoadingStateGlyph variant="drive" />
-      <span className="sr-only">{runningLabel}</span>
-    </span>
-  )
-  if (!time) return null
+const ACTIVITY_MARKS = {
+  waiting: { icon: RiTimeLine, color: "text-amber-700 dark:text-amber-400" },
+  failed: { icon: RiErrorWarningLine, color: "text-text-error-primary" },
+  running: { icon: RiLoader4Line, color: "text-text-secondary motion-safe:animate-[spin_1.8s_linear_infinite]" }
+} as const
+
+function SessionActivityMark({ state, label }: { state: keyof typeof ACTIVITY_MARKS; label: string }) {
+  const { icon: Icon, color } = ACTIVITY_MARKS[state]
   return (
-    <span
-      className={cx(
-        SESSION_TIME_COL_CLASS,
-        "shrink-0 text-right text-caption-2-regular text-text-secondary tabular-nums",
-        hideTime
-      )}
-    >
-      {time}
+    <span data-testid={`session-row-${state}`} title={label} role="img" aria-label={label}>
+      <Icon className={cx("size-3.5", color)} aria-hidden />
     </span>
   )
 }

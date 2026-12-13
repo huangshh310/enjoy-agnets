@@ -1,0 +1,62 @@
+/*
+ * Wide, docked classic conversation: a bare activity rail next to one inset
+ * surface, not two floating cards. Narrow and remote layouts keep their
+ * independent geometry; no change to panel, overlay or conversation state.
+ */
+@media (min-width: 900px) and (min-height: 601px) {
+  [data-skin="classic"] [data-shell-canvas][data-chat-module]:has(> [data-nav-card][data-collapsed="false"][data-overlay="false"]):has([data-chat-surface="thread"]):not(:has([data-remote-status-strip])) {
+    --workbench-nav-width: 304px;
+    column-gap: 0;
+    padding-inline: 4px;
+    padding-block-end: 4px;
+
+    > [data-nav-card] {
+      border: 0;
+      background: transparent;
+      box-shadow: none;
+    }
+
+    [data-workbench-rail] {
+      border-inline-end: 0;
+    }
+
+    [data-nav-context] {
+      border-start-start-radius: 12px;
+      border-end-start-radius: 12px;
+      border-block: 1px solid var(--color-separator-border);
+      border-inline-start: 1px solid var(--color-separator-border);
+      overflow: hidden;
+    }
+
+    [data-chat-stage] {
+      border-start-start-radius: 0;
+      border-end-start-radius: 0;
+    }
+
+    [data-testid="chat-stage-header"] {
+      background-color: var(--color-background-secondary-default);
+    }
+
+    /* 空白对话：浅底薄边留给正文和发出动作，尺寸只作用于宽窗空态。 */
+    [data-empty-stage]:not(:has([data-testid="permission-dock"])) {
+      [data-composer-shell] {
+        background-color: var(--color-background-primary-default);
+        border-radius: 12px;
+        backdrop-filter: none;
+      }
+
+      [data-testid="composer-input"] {
+        min-height: 48px;
+      }
+
+      [data-testid="composer-surface-toggle"] [aria-checked="true"] {
+        background-color: var(--color-background-primary-default);
+        color: var(--color-text-primary);
+      }
+    }
+
+    > .skin-ambient-glow {
+      display: none;
+    }
+  }
+}
