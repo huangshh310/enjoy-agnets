@@ -96,7 +96,7 @@ function SessionRail({ tabIds }: { tabIds: string[] }) {
       role="tablist"
       aria-label={t("chat.sessionTabs.label")}
       onKeyDown={navigateTabs}
-      className="flex h-9 min-w-0 shrink-0 items-center gap-1 overflow-x-auto overscroll-x-contain border-b border-separator-border/60 px-2 [scrollbar-width:none]"
+      className="flex h-9 min-w-0 flex-1 items-center gap-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none]"
     >
       {(preview ? [...tabIds, preview] : tabIds).map((id) => {
         const name = id === active
@@ -161,7 +161,7 @@ function SessionTabChip({
       data-active={active}
       data-preview={preview}
       className={cx(
-        "group relative flex h-7 min-w-0 max-w-[min(13rem,100%)] shrink-0 items-center rounded-lg pr-1",
+        "group relative flex h-7 min-w-0 max-w-[min(7.25rem,100%)] shrink-0 @[36rem]/header:max-w-[min(13rem,100%)] items-center rounded-lg pr-1",
         active
           ? "bg-background-secondary-default text-text-primary ring-1 ring-separator-border/70 ring-inset"
           : "text-text-secondary hover:bg-background-secondary-hover hover:text-text-primary",
@@ -186,7 +186,9 @@ function SessionTabChip({
         ) : (
           <Icon aria-hidden="true" className="size-3.5 shrink-0" />
         )}
-        <span className={cx("truncate", active && "font-semibold")}>{label}</span>
+        <span data-testid={active ? "chat-breadcrumb-title" : undefined} className={cx("block truncate", active && "font-semibold")}>
+          {label}
+        </span>
       </button>
       {!preview && (
         <button

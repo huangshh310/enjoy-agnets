@@ -11,8 +11,15 @@ const output = join(process.cwd(), "test-results", "workbench-evidence")
 const wide = { width: 1100, height: 720, lang: "zh", theme: "light", mode: "normal-minimum" } as const
 const narrow = { width: 733, height: 480, lang: "en", theme: "dark", mode: "stub-stress" } as const
 type Fixture = typeof wide | typeof narrow
+const wideTitles = ["整理项目导航", "检查深色主题对比度", "优化工作台布局"]
+const narrowTitles = [
+  "Inspect workspace navigation with a long title", "Validate permissions in a long-running session",
+  "Keep the reference thread easy to find", "Review changes to the working tree",
+  "Trace composer focus on a tight layout", "Polish the session strip on a narrow desktop"
+]
 
 async function withWorkbench(fixture: Fixture, inspect: (page: Page) => Promise<void>) {
+  const titles = fixture.lang === "zh" ? wideTitles : narrowTitles
   const root = mkdtempSync(join(tmpdir(), "enjoy-workbench-"))
   const profile = join(root, "profile")
   mkdirSync(profile)
@@ -25,14 +32,16 @@ async function withWorkbench(fixture: Fixture, inspect: (page: Page) => Promise<
     ENJOY_DEV_USERDATA: "",
     ENJOY_E2E_WORKSPACE: join(root, "Orbit Studio"),
     ENJOY_E2E_WORKSPACES: "1",
-    ENJOY_E2E_SESSION_COUNT: fixture.lang === "zh" ? "3" : "1"
+    ENJOY_E2E_SESSION_COUNT: String(titles.length)
   })
   try {
     const page = await firstWindow(app)
     expect(await page.evaluate(() => window.enjoyE2eStub)).toBe(true)
     await expect(page.getByTestId("chat-breadcrumb-project")).toHaveText("Orbit Studio")
+    // 先在完整的项目树里真实打开标签，随后把测试窗缩成压力视口。
+    await page.setViewportSize({ width: wide.width, height: wide.height })
+    await nameSessions(page, titles)
     await page.setViewportSize({ width: fixture.width, height: fixture.height })
-    if (fixture.lang === "zh") await nameSessions(page)
     await forceTheme(page, fixture.theme)
     const expand = fixture.lang === "zh" ? "展开改动面板" : "Expand changes pane"
     await page.locator(`header button[aria-label="${expand}"]`).click()
@@ -48,9 +57,8 @@ async function withWorkbench(fixture: Fixture, inspect: (page: Page) => Promise<
 }
 
 /** 用正常的会话接口给测试数据命名，刷新后由产品自己加载，不改 DOM 文案。 */
-async function nameSessions(page: Page) {
+async function nameSessions(page: Page, titles: string[]) {
   const rows = page.locator('[data-testid="sidebar-session-row"][data-session-surface="tree"]')
-  const titles = ["整理项目导航", "检查深色主题对比度", "优化工作台布局"]
   await expect(rows).toHaveCount(titles.length)
   const ids = await rows.evaluateAll((items) => items.map((row) => row.getAttribute("data-session-id") ?? ""))
   expect(ids.every(Boolean)).toBe(true)
@@ -102,6 +110,28 @@ async function nameSessions(page: Page) {
   await expect(composer).toHaveValue("")
 }
 
+async function expectSingleHeader(page: Page, tabCount: number, drawer: boolean) {
+  const header = page.getByTestId("chat-stage-header")
+  const rail = header.getByTestId("session-tab-strip")
+  const active = rail.locator('[data-testid="session-tab"][data-active="true"]')
+  const toggle = header.getByTestId("right-pane-toggle")
+  await expect(rail.getByRole("tab")).toHaveCount(tabCount)
+  await expect(active).toBeInViewport({ ratio: 0.98 })
+  await expect(toggle).toBeInViewport({ ratio: 1 })
+  await expect(header.getByTestId("chat-breadcrumb-title")).toHaveCount(1)
+  const [h, a, t] = await Promise.all([header.boundingBox(), active.boundingBox(), toggle.boundingBox()])
+  if (!h || !a || !t) throw new Error("Missing header geometry")
+  expect(h.height).toBeCloseTo(48, 0)
+  expect(Math.abs((a.y + a.height / 2) - (t.y + t.height / 2))).toBeLessThanOrEqual(2)
+  if (drawer) {
+    const host = page.getByTestId("inspector-host")
+    await expect(host).toHaveAttribute("data-drawer", "open")
+    const drawerTop = await host.evaluate((el) => el.getBoundingClientRect().top)
+    expect(Math.abs(drawerTop - h.y - h.height)).toBeLessThanOrEqual(1)
+    expect(await rail.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
+  }
+}
+
 async function capture(page: Page, fixture: Fixture, state: string, focus?: Locator) {
   const { lang, theme, width, height } = fixture
   const file = `${lang}-${theme}-${width}x${height}-${state}.png`
@@ -127,9 +157,11 @@ test("工作台云端验收：中文项目和会话、英文深色键盘关闭�
     await expect(page.getByTestId("sidebar-project-row")).toContainText("Orbit Studio")
     await expect(page.locator('[data-session-surface="tree"][data-active="true"]')).toBeInViewport()
     await expect(page.getByTestId("pane-pick-desktop")).toBeInViewport({ ratio: 1 })
+    await expectSingleHeader(page, wideTitles.length, false)
     shots.push(await capture(page, wide, "project-picker"))
   })
   await withWorkbench(narrow, async (page) => {
+    await expectSingleHeader(page, narrowTitles.length, true)
     const shell = page.getByTestId("right-pane-shell")
     const context = shell.getByTestId("pane-pick-context")
     await context.focus()
