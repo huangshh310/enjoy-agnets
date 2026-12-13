@@ -41,6 +41,7 @@ async function withWorkbench(
   try {
     const page = await firstWindow(app)
     expect(await page.evaluate(() => window.enjoyE2eStub)).toBe(true)
+    await page.emulateMedia({ reducedMotion: "no-preference" })
     await expect(page.getByTestId("chat-breadcrumb-project")).toHaveText("Orbit Studio")
     // 先在完整的项目树里真实打开标签，随后把测试窗缩成压力视口。
     await page.setViewportSize({ width: wide.width, height: wide.height })
@@ -149,6 +150,10 @@ async function capture(page: Page, fixture: Fixture, state: string, focus?: Loca
   const { lang, theme, width, height } = fixture
   const file = `${lang}-${theme}-${width}x${height}-${state}.png`
   await page.evaluate(async () => { await document.fonts.ready })
+  if (state === "project-picker" || state === "sidebar-overlay") {
+    // 等选中后滚动定位提示结束再截常态；保留实际键盘焦点环和产品的减少动态效果设置。
+    await expect(page.locator('[data-session-scroll-flash="true"]')).toHaveCount(0)
+  }
   expect(await page.evaluate(() => [innerWidth, innerHeight, document.documentElement.classList.contains("dark")]))
     .toEqual([width, height, theme === "dark"])
   if (focus) {
