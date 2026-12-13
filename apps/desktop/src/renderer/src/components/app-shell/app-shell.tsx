@@ -7,12 +7,14 @@ import { RemoteStatusStrip } from "@renderer/components/settings/workspace/remot
 import { NavCard } from "./chrome/nav-card"
 import { StageSplit } from "./layout/stage-split"
 import { useShellNavigation } from "./routing/use-shell-navigation"
+import "./workbench-frame.css"
 
 export function AppShell() {
   const { activeModule, isChat, selectModule } = useShellNavigation()
   return (
     <div
       data-shell-canvas
+      data-chat-module={isChat ? "" : undefined}
       className="relative flex h-full min-h-0 gap-3 bg-background-full px-3 pb-3 overflow-hidden"
     >
       {/* 物理底板柔和漫射环境光。软件 GL 下必须藏掉，否则 12px 缝里会栅成黄半环。 */}

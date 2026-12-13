@@ -241,6 +241,18 @@ test("工作台云端验收：中文项目和会话、英文深色键盘关闭�
     await expect(page.locator('[data-session-surface="tree"][data-active="true"]')).toBeInViewport()
     await expect(page.getByTestId("pane-pick-desktop")).toBeInViewport({ ratio: 1 })
     await expectHeaderGeometry(page, wideTitles.length, false)
+    // Classic docked chat shares one seam; the app rail stays outside the inset surface.
+    const nav = page.getByTestId("nav-card")
+    const stage = page.locator('[data-chat-stage="true"]')
+    await expect.poll(async () => {
+      const [n, content, work] = await Promise.all([
+        nav.boundingBox(), nav.locator("[data-nav-context]").boundingBox(), stage.boundingBox()
+      ])
+      if (!n || !content || !work) return false
+      return Math.abs(content.x + content.width - work.x) <= 1 && content.x > n.x &&
+        Math.abs(content.y - work.y) <= 1 && Math.abs(content.height - work.height) <= 1
+    }).toBe(true)
+    await expect(stage).toHaveCSS("border-top-left-radius", "0px")
     const title = page.getByTestId("chat-breadcrumb-title")
     await expect(title).toHaveText(wideTitles[wideTitles.length - 1]!)
     await expect.poll(() => title.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
@@ -272,6 +284,7 @@ test("工作台云端验收：中文项目和会话、英文深色键盘关闭�
     await expectHeaderGeometry(page, narrowTitles.length, false)
     await page.setViewportSize({ width: narrow.width, height: narrow.height })
     await expectHeaderGeometry(page, narrowTitles.length, true)
+    await expect(page.locator('[data-chat-stage="true"]')).not.toHaveCSS("border-top-left-radius", "0px")
     await expect(active).toHaveAttribute("data-session-id", id)
     const emptyHeading = page.getByTestId("empty-session-heading")
     await expect(emptyHeading.getByRole("heading", { level: 1 })).toBeVisible()

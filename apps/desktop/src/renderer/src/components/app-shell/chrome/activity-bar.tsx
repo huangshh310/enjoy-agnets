@@ -38,6 +38,7 @@ export function ActivityBar({
   })
   return (
     <nav
+      data-workbench-rail=""
       aria-label={t("nav.modules")}
       style={{ width: collapsed ? NAV_CARD_COLLAPSED_PX : ACTIVITY_BAR_PX }}
       className={cx(
