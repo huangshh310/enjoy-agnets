@@ -1,7 +1,7 @@
 /**
  * 右栏外壳：空态选工具，打开后用标签切换审查 / 终端 / 浏览器 / 文件。
  */
-import { useEffect, useId, useRef } from "react"
+import { useEffect, useId, useLayoutEffect, useRef } from "react"
 import { QuietIconButton } from "@/components/base/buttons/quiet-icon-button"
 import { RiContractRightLine } from "@remixicon/react"
 import { PaneWidthToggle } from "./pane-width-toggle"
@@ -10,6 +10,7 @@ import type { ChangedFileRow } from "@renderer/stores/chat-store"
 import { RightPaneChrome } from "./pane-chrome"
 import { RightPanePicker } from "./picker-list"
 import { RightPaneTabBody } from "./right-pane-body"
+import type { RightPaneKind, RightPaneTab } from "./right-pane.types"
 import { useT } from "@renderer/i18n"
 
 export function RightPane({
@@ -55,11 +56,41 @@ export function RightPane({
     }
   }, [workspaceId, reset])
 
+  // 只接力会卸载焦点的本栏操作。外部打开、工作区重置、审批收起都不申请焦点。
+  const shell = useRef<HTMLElement>(null)
+  const focusIntent = useRef<{
+    workspaceId: string | null
+    tabs: RightPaneTab[]
+    activeId: string | null
+    kind: RightPaneKind
+  } | null>(null)
+
+  function rememberFocus(kind: RightPaneKind) {
+    const next = useRightPaneStore.getState()
+    focusIntent.current = { workspaceId, tabs: next.tabs, activeId: next.activeId, kind }
+  }
+
+  useLayoutEffect(() => {
+    const intent = focusIntent.current
+    focusIntent.current = null
+    if (!intent || intent.workspaceId !== workspaceId || intent.tabs !== tabs || intent.activeId !== activeId) return
+    const root = shell.current
+    if (!root || root.closest('[hidden], [inert], [aria-hidden="true"]')) return
+    if (root.ownerDocument.activeElement !== root.ownerDocument.body) return
+    // 同一种工具可打开多份；只认 store 选中的唯一标签。最后一个关闭时回对应入口。
+    const selector = activeId
+      ? `button[data-pane-tab-id="${CSS.escape(activeId)}"]`
+      : `button[data-pane-pick="${intent.kind}"]`
+    const target = root.querySelector<HTMLButtonElement>(selector)
+    if (target?.getClientRects().length) target.focus()
+  }, [workspaceId, tabs, activeId])
+
   const pickerTitleId = useId()
   const empty = tabs.length === 0
 
   return (
     <section
+      ref={shell}
       data-pane-shell-deco="off"
       data-testid="right-pane-shell"
       className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-3xl shadow-card"
@@ -77,7 +108,10 @@ export function RightPane({
           tabs={tabs}
           activeId={activeId}
           onSelect={setActiveId}
-          onClose={closeTab}
+          onClose={(tab, focused) => {
+            closeTab(tab.id)
+            if (focused) rememberFocus(tab.kind)
+          }}
           onAdd={(kind) => openTool(kind, { forceNew: true })}
           onCollapse={onCollapse}
           maximized={maximized}
@@ -86,7 +120,13 @@ export function RightPane({
       )}
 
       {empty ? (
-        <RightPanePicker labelledBy={pickerTitleId} onPick={openTool} />
+        <RightPanePicker
+          labelledBy={pickerTitleId}
+          onPick={(kind) => {
+            openTool(kind)
+            rememberFocus(kind)
+          }}
+        />
       ) : (
         tabs.map((tab) => (
           <div

@@ -63,6 +63,7 @@ function WorkbenchToolRow({
       <button
         type="button"
         data-testid={`pane-pick-${tool.kind}`}
+        data-pane-pick={tool.kind}
         aria-labelledby={`${id}-label`}
         aria-describedby={`${id}-hint`}
         onClick={() => onPick(tool.kind)}
