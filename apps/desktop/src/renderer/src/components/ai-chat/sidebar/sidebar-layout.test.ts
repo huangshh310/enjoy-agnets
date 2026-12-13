@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url"
 
 const dir = dirname(fileURLToPath(import.meta.url))
 
-test("会话行时间列自适应、标题吃剩余并省略、菜单钮叠放不占位", () => {
+test("会话标题稳定省略，活动状态固定在左侧，菜单不挤占悬停后的标题", () => {
   const row = readFileSync(join(dir, "sidebar-session-row.tsx"), "utf8")
   const constants = readFileSync(join(dir, "../../app-shell/constants.ts"), "utf8")
   const folder = readFileSync(join(dir, "sidebar-workspace-row.tsx"), "utf8")
@@ -17,7 +17,11 @@ test("会话行时间列自适应、标题吃剩余并省略、菜单钮叠放�
   assert.match(row, /min-w-0 flex-1 truncate/)
   assert.doesNotMatch(row, /w-8 shrink-0 text-right/)
   assert.doesNotMatch(constants, /w-\[3\.75rem\]/)
-  assert.match(row, /absolute right-1/)
+  assert.match(row, /surface === "active" && time && !state/)
+  assert.match(row, /relative grid size-4 shrink-0 place-items-center/)
+  assert.match(row, /className="shrink-0"/)
+  assert.doesNotMatch(row, /group-hover\/session:pr-/)
+  assert.match(row, /activity.waitingReview[\s\S]*activity.failed[\s\S]*activity.running/)
   assert.doesNotMatch(folder, /bg-background-tertiary-default\/70/)
   assert.match(folder, /ml-2/)
   assert.match(organize, /align="start"/)

@@ -49,7 +49,6 @@ export function AiChatSidebar({
   const t = useT()
   const navigate = useNavigate()
   const pathname = useRouterState({ select: (state) => state.location.pathname })
-  const initials = userName.slice(0, 1).toUpperCase()
   const sidebarScrollRef = useRef<HTMLDivElement>(null)
   const scrollContext = useMemo(() => ({ scrollRef: sidebarScrollRef }), [])
 
@@ -57,9 +56,10 @@ export function AiChatSidebar({
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden px-2 py-2">
       <div data-testid="sidebar-command-bar" className="flex w-full shrink-0 flex-col gap-1 border-b border-separator-border/55 pb-1.5">
         <div className="flex min-w-0 items-center justify-between gap-1">
-          <SidebarHeader collapsed={collapsed} userName={userName} initials={initials} />
+          <WorkspaceDropdownMenu collapsed={collapsed} name={userName} />
           <SidebarAction
             compact
+            collapsed
             icon={RiAddLine}
             label={t("chat.newAgent")}
             testId="sidebar-new-session"
@@ -122,24 +122,6 @@ export function AiChatSidebar({
         sessionCount={repositories.filter((node) => node.kind === "session").length}
         onOpenWorkspace={onOpenWorkspace}
       />
-    </div>
-  )
-}
-
-function SidebarHeader({
-  collapsed,
-  userName,
-  initials
-}: {
-  collapsed: boolean
-  userName: string
-  initials: string
-}) {
-  return (
-    <div className="flex min-w-0 flex-1 items-center px-1">
-      <div className="-m-2 min-w-0 overflow-hidden p-2">
-        <WorkspaceDropdownMenu collapsed={collapsed} name={userName} initials={initials} />
-      </div>
     </div>
   )
 }
