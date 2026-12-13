@@ -259,7 +259,6 @@ function WorkspaceSessionVirt({
           name={session.name}
           active={isRowActive ? isRowActive(session.id) : session.id === sessionId}
           surface="tree"
-          showTimestamp={session.id === sessionId}
           updatedAt={session.updatedAt}
           formatTime={formatTime}
           flagged={session.flagged}

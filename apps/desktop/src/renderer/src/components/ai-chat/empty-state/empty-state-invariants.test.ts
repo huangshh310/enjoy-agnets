@@ -21,7 +21,7 @@ function walkProd(dir: string): string[] {
 }
 
 test("空态词表保留问候 / 已检测 / 未安装 / 示例任务，禁止改成已连接", () => {
-  assert.equal(zhChat.emptyAskTitle, "在 {name} 里做什么？")
+  assert.equal(zhChat.emptyStartHint, "描述你想完成的事，或从下方示例开始。")
   assert.equal(zhChat.emptyAskFallback, "要做什么？")
   assert.equal(zhChat.emptyDetected, "已检测")
   assert.equal(zhChat.emptyReadyCount, "已就绪 {count} 个")
@@ -83,8 +83,10 @@ test("Composer 必须从空态拆出；问候居中，工具行与输入框贴�
   assert.match(header, /text-title-3-medium/)
   assert.match(header, /my-auto.*text-center/)
   assert.match(stage, /max-h-20 shrink-0 pb-2/)
-  assert.match(header, /emptyAskTitle/)
-  assert.match(header, /emptyAskLead/)
+  assert.match(header, /emptyAskFallback/)
+  assert.match(header, /emptyStartHint/)
+  assert.match(header, /min-height:601px/)
+  assert.match(header, /tabsEmpty \?\? t/)
   assert.match(checklist, /\bh-auto\b/)
   assert.match(ready, /emptyReadyCount/)
   assert.doesNotMatch(checklist, /\bflex-1\b|\bjustify-center\b|\bmin-h-\[/)
