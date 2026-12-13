@@ -1,6 +1,7 @@
 /**
  * 已检测：元数据条上的叠标 +「已就绪 N 个」；展开用下拉名单。
  */
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { useState } from "react"
 import { RiArrowDownSLine } from "@remixicon/react"
 import { cx } from "@/utils/cx"
@@ -20,32 +21,39 @@ export function EmptyStateReadyBlock({ ready }: { ready: ReadyAgentChip[] }) {
 
   if (ready.length === 0) {
     return (
-      <section className="h-auto px-2 py-1 text-center">
+      <section className="flex h-auto items-center gap-2 px-1.5 py-1">
         <h2 className="text-caption-2-medium text-text-tertiary">{t("chat.emptyDetected")}</h2>
-        <p className="mt-1 text-caption-1-regular text-text-tertiary">{t("chat.emptyDetectedNone")}</p>
+        <p className="text-caption-2-regular text-text-tertiary">{t("chat.emptyDetectedNone")}</p>
       </section>
     )
   }
 
   return (
-    <section className="relative h-auto">
-      <button
-        type="button"
-        onClick={() => setOpen((value) => !value)}
-        aria-expanded={open}
-        className="flex items-center gap-1.5 rounded-full px-2.5 py-1 outline-none hover:bg-background-primary-default focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className="flex items-center gap-1.5 min-h-7 rounded-md px-1.5 py-1 outline-none hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+        >
+          <ReadyBrandChips ready={ready} />
+          <span className="text-caption-2-medium text-text-secondary">
+            {t("chat.emptyReadyCount", { count: ready.length })}
+          </span>
+          <RiArrowDownSLine
+            className={`size-3.5 shrink-0 text-text-secondary transition-transform ${open ? "rotate-180" : ""}`}
+            aria-hidden
+          />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        collisionPadding={12}
+        aria-label={t("chat.emptyDetected")}
+        className="max-h-[min(18rem,var(--radix-popover-content-available-height))] w-64 overflow-y-auto rounded-xl border-border-button-default bg-background-primary-default p-1.5 shadow-card"
       >
-        <ReadyBrandChips ready={ready} />
-        <span className="text-caption-2-medium text-text-secondary">
-          {t("chat.emptyReadyCount", { count: ready.length })}
-        </span>
-        <RiArrowDownSLine
-          className={`size-3.5 shrink-0 text-text-tertiary transition-transform ${open ? "rotate-180" : ""}`}
-          aria-hidden
-        />
-      </button>
-      {open ? <ReadyAgentList ready={ready} /> : null}
-    </section>
+        <ReadyAgentList ready={ready} />
+      </PopoverContent>
+    </Popover>
   )
 }
 
@@ -73,7 +81,7 @@ function ReadyBrandChips({ ready }: { ready: ReadyAgentChip[] }) {
 
 function ReadyAgentList({ ready }: { ready: ReadyAgentChip[] }) {
   return (
-    <ul className="absolute top-[calc(100%+8px)] left-1/2 z-20 w-52 -translate-x-1/2 rounded-2xl border border-border-button-default bg-background-primary-default p-1.5 shadow-card">
+    <ul>
       {ready.map((item) => (
         <li
           key={item.id}

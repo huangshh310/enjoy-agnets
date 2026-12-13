@@ -1,6 +1,7 @@
 /**
  * 未安装：元数据条上的折叠；展开用下拉，有就绪时默认收起。
  */
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { useState } from "react"
 import { RiArrowDownSLine } from "@remixicon/react"
 import type { AgentToolPublic } from "@enjoy-agents/ipc-contract"
@@ -27,28 +28,33 @@ export function EmptyStateMissingBlock({
   }
 
   return (
-    <section className="relative">
-      <button
-        type="button"
-        onClick={() => setUserOpen(!open)}
-        aria-expanded={open}
-        className="flex items-center gap-1 rounded-full px-2.5 py-1 outline-none hover:bg-background-primary-default focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+    <Popover open={open} onOpenChange={setUserOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className="flex items-center gap-1 min-h-7 rounded-md px-1.5 py-1 outline-none hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+        >
+          <span className="text-caption-2-medium text-text-secondary">
+            {t("chat.emptyAvailableEngines", { count: missing.length })}
+          </span>
+          <RiArrowDownSLine
+            className={`size-3.5 shrink-0 text-text-secondary transition-transform ${open ? "rotate-180" : ""}`}
+            aria-hidden
+          />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        collisionPadding={12}
+        aria-label={t("chat.emptyMissing")}
+        className="max-h-[min(18rem,var(--radix-popover-content-available-height))] w-64 overflow-y-auto rounded-xl border-border-button-default bg-background-primary-default p-1.5 shadow-card"
       >
-        <span className="text-caption-2-medium text-text-tertiary">
-          {t("chat.emptyMissingCount", { count: missing.length })}
-        </span>
-        <RiArrowDownSLine
-          className={`size-3.5 shrink-0 text-text-tertiary transition-transform ${open ? "rotate-180" : ""}`}
-          aria-hidden
-        />
-      </button>
-      {open ? (
-        <ul className="absolute top-[calc(100%+8px)] left-1/2 z-20 w-64 -translate-x-1/2 rounded-2xl border border-border-button-default bg-background-primary-default p-1.5 shadow-card">
+        <ul>
           {missing.map((item) => (
             <EmptyStateMissingRow key={item.id} agent={item} />
           ))}
         </ul>
-      ) : null}
-    </section>
+      </PopoverContent>
+    </Popover>
   )
 }

@@ -4,6 +4,7 @@ import {
   SESSION_TAB_CAP,
   SESSION_TAB_OVERFLOW_MESSAGE,
   closeSessionTab,
+  nextSessionPreview,
   openSessionTab,
   planNewChatIntoTabs,
   removeSessionFromTabs,
@@ -154,4 +155,28 @@ test("启动种标签：有前台且工作集空 → 一枚；空态不种", () 
   assert.deepEqual(seedTabIfEmpty([], "ses_1"), ["ses_1"])
   assert.deepEqual(seedTabIfEmpty(["a"], "ses_1"), ["a"])
   assert.deepEqual(seedTabIfEmpty([], null), [])
+})
+
+test("关掉最后一枚后台标签不清空当前对话", () => {
+  const state = { tabIds: ["a"] }
+  assert.equal(closeSessionTab(state, "a", "b").nextActive, "b")
+  assert.equal(removeSessionFromTabs(state, "a", "b").nextActive, "b")
+  assert.equal(closeSessionTab(state, "a", "a").nextActive, null)
+})
+
+test("临时入口只留最后一次普通选择，切回固定标签可返回，不占六个名额", () => {
+  const saved = Object.freeze(["a", "b", "c", "d", "e", "f"])
+  const preview = nextSessionPreview(saved, "g", { active: "a", preview: null })
+  assert.equal(preview, "g")
+  assert.equal(nextSessionPreview(saved, "a", { active: "g", preview }), "g")
+  assert.equal(nextSessionPreview(saved, "h", { active: "a", preview }), "h")
+  assert.equal(nextSessionPreview(saved, null, { active: "g", preview }), null)
+  assert.equal(nextSessionPreview([], "g", { active: "g", preview }), null)
+  assert.equal(nextSessionPreview(["g"], "g", { active: "g", preview }), null)
+})
+
+test("刚关闭的前台标签不会在异步切换期间变成临时入口", () => {
+  const saved = ["b"]
+  assert.equal(nextSessionPreview(saved, "a", { active: "a", preview: null }), null)
+  assert.equal(nextSessionPreview(saved, "a", { active: "a", preview: "c" }), "c")
 })

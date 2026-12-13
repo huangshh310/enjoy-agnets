@@ -625,6 +625,7 @@ export const enChat = {
   emptyReadyCount: "{count} ready",
   emptyDetectedNone: "No local CLIs detected yet.",
   emptyMissing: "Not installed",
+  emptyAvailableEngines: "Add engines · {count}",
   emptyMissingCount: "{count} not installed",
   emptyMissingNone: "All allowlisted CLIs were found.",
   emptySamples: "Sample tasks",
@@ -730,6 +731,8 @@ export const enChat = {
   recent: "Recent",
   sessionActive: "In progress",
   sessionTabs: {
+    close: "Close tab: {name}",
+    preview: "Temporary tab: {name}",
     label: "Session tabs",
     empty: "Start a new chat, or pick one on the left.",
     overflow: "You can open up to 6 tabs. Close one first.",

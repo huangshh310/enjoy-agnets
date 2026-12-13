@@ -21,7 +21,7 @@ export function AiChatEmptyState({
   const storeChanges = useChatStore((state) => state.changes)
 
   return (
-    <div className={cx("flex w-full max-w-3xl shrink-0 flex-col items-center gap-4", className)}>
+    <div className={cx("flex w-full max-w-3xl shrink-0 grow flex-col items-center gap-2 pb-1.5", className)}>
       <EmptyStateHeader
         sessionTitle={sessionTitle ?? storeSessionTitle}
         workspaceName={workspaceName ?? storeWorkspaceName}

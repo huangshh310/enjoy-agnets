@@ -612,3 +612,66 @@ test("工作台键盘打开工具后，Tab 到关闭按钮可见、可按，关�
     rmSync(workspace, { recursive: true, force: true })
   }
 })
+
+test("普通选择可临时往返，键盘关闭最后一枚后台标签不清空前台草稿", async () => {
+  const root = mkdtempSync(join(tmpdir(), "enjoy-session-rail-"))
+  const profile = join(root, "profile")
+  mkdirSync(profile)
+  const app = await relaunchElectron({
+    ...process.env,
+    ENJOY_E2E_STUB: "1",
+    ENJOY_E2E_CHAT_READY: "key",
+    ENJOY_E2E_LANG: "zh",
+    ENJOY_E2E_USERDATA: profile,
+    ENJOY_DEV_USERDATA: "",
+    ENJOY_E2E_WORKSPACE: join(root, "Orbit Studio"),
+    ENJOY_E2E_WORKSPACES: "1",
+    ENJOY_E2E_SESSION_COUNT: "2"
+  })
+  try {
+    const page = await firstWindow(app)
+    const rows = reviewSessionRows(page)
+    await expect(rows).toHaveCount(2)
+    await rows.evaluateAll(async (items) => {
+      for (const [index, row] of items.entries()) {
+        const sessionId = row.getAttribute("data-session-id")
+        if (!sessionId) throw new Error("Missing fixture session ID")
+        await window.ide.session.rename({ sessionId, title: "标签回归 " + index })
+      }
+    })
+    await page.reload()
+    const rail = page.getByTestId("session-tab-strip")
+    const saved = rail.locator('[data-preview="false"]')
+    const preview = rail.locator('[data-preview="true"]')
+    await expect(saved).toHaveCount(1)
+    const id = await saved.getAttribute("data-session-id")
+    if (!id) throw new Error("Missing saved tab")
+    const other = rows.and(page.locator(`:not([data-session-id="${id}"])`))
+    await other.click()
+    await expect(other).toHaveAttribute("data-active", "true")
+    await expect(preview).toHaveAttribute("data-active", "true")
+    const breadcrumb = page.getByTestId("chat-breadcrumb-title")
+    const title = await other.getAttribute("data-session-name")
+    if (!title) throw new Error("Missing foreground title")
+    await expect(breadcrumb).toHaveText(title)
+    await expect(preview.getByRole("tab")).toHaveText(title)
+    await saved.getByRole("tab").click()
+    await expect(saved).toHaveAttribute("data-active", "true")
+    await preview.getByRole("tab").click()
+    await expect(other).toHaveAttribute("data-active", "true")
+    const composer = page.getByTestId("composer-input")
+    await composer.fill("切换后留在当前对话")
+    await saved.getByRole("tab").focus()
+    await page.keyboard.press("Tab")
+    const close = saved.getByTestId("session-tab-close")
+    await expect(close).toBeFocused()
+    await expect(close).toHaveCSS("opacity", "1")
+    await page.keyboard.press("Enter")
+    await expect(rail).toHaveCount(0)
+    await expect(breadcrumb).toHaveText(title)
+    await expect(composer).toHaveValue("切换后留在当前对话")
+  } finally {
+    await closeForRelaunch(app)
+    rmSync(root, { recursive: true, force: true })
+  }
+})

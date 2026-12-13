@@ -44,7 +44,7 @@ export function openSessionTab(state: SessionTabsState, sessionId: string): Open
 }
 
 /**
- * 关标签（不删会话）。返回下一枚应前台的 id；0 枚 → nextActive null（空「新对话」态）。
+ * 关标签（不删会话）。返回下一枚应前台的 id；关最后一枚前台标签 → nextActive null（空「新对话」态）。
  */
 export function closeSessionTab(
   state: SessionTabsState,
@@ -56,13 +56,10 @@ export function closeSessionTab(
     return { tabIds: state.tabIds, nextActive: activeId, closed: false }
   }
   const tabIds = state.tabIds.filter((id) => id !== sessionId)
-  if (tabIds.length === 0) {
-    return { tabIds, nextActive: null, closed: true }
-  }
   if (activeId !== sessionId) {
     return { tabIds, nextActive: activeId, closed: true }
   }
-  const nextActive = tabIds[Math.min(index, tabIds.length - 1)] ?? null
+  const nextActive = tabIds[index] ?? tabIds[index - 1] ?? null
   return { tabIds, nextActive, closed: true }
 }
 
@@ -167,4 +164,15 @@ export function seedTabIfEmpty(tabIds: string[], sessionId: string | null): stri
   if (!sessionId) return tabIds
   if (tabIds.length > 0) return tabIds
   return [sessionId]
+}
+
+/** 只有新的前台选择才能替换临时入口。关闭标签时工作集先变，不能把刚关的标签当成新选择。 */
+export function nextSessionPreview(
+  saved: readonly string[],
+  active: string | null,
+  previous: { active: string | null; preview: string | null }
+): string | null {
+  if (!active || !saved.length) return null
+  if (active !== previous.active && !saved.includes(active)) return active
+  return previous.preview && !saved.includes(previous.preview) ? previous.preview : null
 }

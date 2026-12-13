@@ -1,5 +1,5 @@
 /**
- * 空态示例任务：输入框下方的命令 pill，点击填入 Composer。
+ * 空态示例任务：输入框下方的轻量命令，点击填入 Composer。
  * CU 就绪且名单有真实应用时才多一枚 @{应用}，绝不虚构。
  */
 import { RiWindowLine } from "@remixicon/react"
@@ -21,9 +21,9 @@ export function EmptyStatePills({ onSelectPrompt, className }: EmptyStatePillsPr
   const desktopExample = desktopEmptyStateExample(useDesktopMentionApps())
 
   return (
-    <div className={cx("flex w-full flex-col items-center gap-2", className)}>
+    <div className={cx("flex w-full max-w-3xl flex-col px-6 py-0.5", className)}>
       <p className="sr-only">{t("chat.emptySamples")}</p>
-      <div className="flex max-w-3xl flex-wrap items-center justify-center gap-2">
+      <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5">
         {intentCards.map((item: EmptyStateIntentItem) => (
           <SamplePill
             key={item.id}
@@ -70,18 +70,16 @@ function SamplePill({
       onClick={onSelect}
       title={title}
       className={cx(
-        "inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-caption-1-medium",
+        "inline-flex min-h-7 min-w-0 max-w-full items-center gap-1.5 rounded-md px-1.5 py-1 text-caption-1-medium",
         "transition-colors duration-200 active:scale-[0.98]",
         "outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring",
         accent
-          ? "bg-accent-500/10 text-accent-500 ring-1 ring-accent-500/20"
-          : "bg-background-secondary-default text-text-secondary hover:bg-background-secondary-hover hover:text-text-primary"
+          ? "text-text-primary hover:bg-background-secondary-hover"
+          : "text-text-secondary hover:bg-background-secondary-hover hover:text-text-primary"
       )}
     >
-      <span className="inline-grid size-5 place-items-center rounded-full bg-background-primary-default">
-        <Icon className="size-3 text-accent-500" aria-hidden />
-      </span>
-      <span>{label}</span>
+      <Icon className="size-3.5 shrink-0" aria-hidden />
+      <span className="truncate">{label}</span>
     </button>
   )
 }

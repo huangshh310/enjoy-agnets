@@ -60,10 +60,17 @@ async function nameSessions(page: Page) {
     }
   }, titles)
   await page.reload()
-  const selected = rows.filter({ hasText: titles[2] })
-  await selected.click()
-  await expect(selected).toHaveAttribute("data-active", "true")
-  await expect(page.getByTestId("chat-breadcrumb-title")).toHaveText(titles[2])
+  const tabs = page.getByTestId("session-tab")
+  // 用真实的打开新标签手势种出多会话现场；不直接写状态或伪造截图里的标签。
+  for (const title of titles) {
+    const row = rows.filter({ hasText: title })
+    await row.click({ modifiers: [process.platform === "darwin" ? "Meta" : "Control"] })
+    await expect(page.getByTestId("chat-breadcrumb-title")).toHaveText(title)
+    await expect(row).toHaveAttribute("data-active", "true")
+    await expect(tabs.filter({ hasText: title })).toHaveAttribute("data-active", "true")
+  }
+  await expect(tabs).toHaveCount(titles.length)
+  await expect(page.locator('[data-testid="session-tab"][data-active="true"]')).toHaveCount(1)
 }
 
 async function capture(page: Page, fixture: Fixture, state: string, focus?: Locator) {

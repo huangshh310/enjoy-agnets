@@ -623,6 +623,7 @@ export const zhChat = {
   emptyReadyCount: "已就绪 {count} 个",
   emptyDetectedNone: "还没有探测到本机 CLI。",
   emptyMissing: "未安装",
+  emptyAvailableEngines: "可添加引擎 · {count}",
   emptyMissingCount: "未安装 {count} 个",
   emptyMissingNone: "白名单 CLI 都已找到。",
   emptySamples: "示例任务",
@@ -725,6 +726,8 @@ export const zhChat = {
   recent: "最近",
   sessionActive: "进行中",
   sessionTabs: {
+    close: "关闭「{name}」标签",
+    preview: "临时标签：{name}",
     label: "会话标签",
     empty: "开一个新对话，或从左边选一个。",
     overflow: "最多开 6 个标签，先关掉一个再开。",

@@ -91,6 +91,7 @@ async function finishCloseSessionTab(
   }
   const { nextActive } = closeSessionTabInStore(sessionId, activeId)
   useSessionTabsStore.setState({ pendingCloseId: null })
+  if (activeId !== sessionId) return
   if (nextActive == null) {
     showEmptyHistoryChat()
     return
