@@ -1,6 +1,6 @@
 # spec/workspace
 
-> 工作区是 Agent 的磁盘边界。最后更新：2026-12-10（设置页按完整路径搜索、区分空态并切换已登记项目）；2026-10-27（监视丢掉 node_modules 等噪声目录；文件树防抖刷新）；2026-10-10（归档结清 cancelled；无项目空态；stale last 按 MRU）
+> 工作区是 Agent 的磁盘边界。最后更新：2026-12-14（postinstall 环境坑：pnpm 不转发镜像变量、cmd 加固变量、Spectre 库）；2026-12-10（设置页按完整路径搜索、区分空态并切换已登记项目）；2026-10-27（监视丢掉 node_modules 等噪声目录；文件树防抖刷新）；2026-10-10（归档结清 cancelled；无项目空态；stale last 按 MRU）
 
 ## 当前真相
 
@@ -60,6 +60,9 @@ Files 视图是 **左树右预览**。树与预览之间有可拖拽分隔条（
 
 ## 已知坑
 
+- **装依赖**：`pnpm i` 卡在 `electron postinstall` 不是慢，是死。根因有三层：① pnpm ≥ v10 **不会**把 `.npmrc` 的 `electron_mirror` 转发为 `npm_config_*` 环境变量传给 postinstall（npm 会转发），`@electron/get` 拿不到镜像就直连 GitHub releases；② `@electron/get` 底层 got **默认无视 `HTTP_PROXY`/`HTTPS_PROXY`**（需显式 `ELECTRON_GET_USE_PROXY=true` 才走 global-agent），国内直连 GitHub 表现为无限挂起、零网络连接；③ 缓存键按完整镜像 URL 的 sha256，GitHub 与 npmmirror 的键不同，本地已有 zip 也命中不了。正确做法：postinstall 由 `apps/desktop/scripts/install-app-deps.cjs` 包装，显式兜底注入 `ELECTRON_MIRROR` / `ELECTRON_BUILDER_BINARIES_MIRROR`（用户自设优先）。别再以为改 `.npmrc` 能解决。
+- **装依赖**：终端会话环境若带 `NoDefaultCurrentDirectoryInExePath`（cmd 安全加固变量，部分终端启动器 / IDE 注入，不在注册表、仅随进程继承），winpty 的 gyp 脚本用裸文件名调 `cmd /c "cd shared && GetCommitHash.bat"` 会报 `'GetCommitHash.bat' is not recognized`，node-gyp configure 即败。正确做法：包装脚本在 spawn 前 `delete env.NoDefaultCurrentDirectoryInExePath`（cmd 默认行为本来就搜当前目录，删除无副作用）。
+- **装依赖**：node-pty 的 `binding.gyp` / `winpty.gyp` 硬性开启 `SpectreMitigation: 'Spectre'`（上游安全加固，不要 patch 掉）。Windows 上必须有 VS2022 BuildTools **且装了「x64/x86 Spectre 缓解库」组件**（`Microsoft.VisualStudio.Component.VC.Runtimes.x86.x64.Spectre`），否则 MSBuild 报 MSB8040。组件缺失时：`"C:\Program Files (x86)\Microsoft Visual Studio\Installer\vs_installer.exe" modify --installPath "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools" --add Microsoft.VisualStudio.Component.VC.Runtimes.x86.x64.Spectre --quiet --norestart`（需提权）。node-pty 无官方预编译二进制，`install-app-deps` 必须本机编译。
 - **隐患**：终端 WebGL context loss 不解掉 addon 会留下白画布。正确做法：`onContextLoss` 立刻 `dispose`，回落 xterm DOM renderer；`loadAddon` 抛错同样回落，不要重试死循环。
 - **隐患**：终端查找条聚焦后 `activeElement` 不再是 `.xterm`，⌘F 会被 `chat.find`（`!terminalFocus`）抢走，甚至冒出 Chromium 页内查找。正确做法：`data-terminal-pane` 也算终端焦点；查找热键 capture + `preventDefault`。
 

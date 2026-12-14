@@ -214,6 +214,8 @@ export function AiChatComposer({
           onDragEnter={handleDragOver}
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
+          data-composer-focus={isFocused ? (quietAutoFocus ? "quiet" : "active") : undefined}
+          data-composer-dragging={isDragging || undefined}
           data-frost="chip"
           data-composer-shell=""
           className={cx(

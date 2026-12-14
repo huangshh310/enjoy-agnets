@@ -1005,6 +1005,18 @@ test("各皮肤输入框 / 底色真的是测试假设的那样（改了要同�
   assert.match(flat(sketchCss), /html\[data-skin="sketch"\] \[data-frost="chip"\],[^{]*\{[^}]*background-color: var\(--skin-sketch-sheet\);/)
 })
 
+test("Classic 已有消息的输入框：2px 中性色焦点与内外底色至少 3:1", () => {
+  const css = src("components/app-shell/workbench-frame.css")
+  const focus = /\[data-composer-focus="active"\]\s*\{[^}]*outline: 2px solid ([^;]+);/.exec(css)?.[1]
+  assert.ok(focus, "读取实际输入框焦点描边")
+  for (const ctx of CONTEXTS.filter(({ skin }) => skin === "classic")) {
+    const c = resolveColor(focus, scope(ctx, "main"))
+    for (const [name, bg] of [...composerSurfaces(ctx), ["会话画布", surface(ctx, "main")]] as [string, Rgba][]) {
+      assert.ok(contrast(over(c, bg), bg) >= 3, `${ctx.mode} ${ctx.accent.id} on ${name}`)
+    }
+  }
+})
+
 test("css-contrast 自检：oklch → sRGB 与 Tailwind 官方 hex 一致；WCAG 公式", () => {
   const s = scope(CONTEXTS[0]!, "main")
   const hex = (t: string) => {
