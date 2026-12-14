@@ -4,6 +4,7 @@
  * 733 一行（段 A）：行不折行；按容器实测宽选级 L0–L3e（footer-density.ts），级别经 row 的 data 属性下传。
  */
 import { useRef, type ReactNode } from "react"
+import { focusComposerEndAfterPaint } from "@renderer/hooks/composer-focus"
 import { RiMicLine } from "@remixicon/react"
 import { composerChromeFor } from "@enjoy-agents/ipc-contract"
 import { useCliLoginLoop } from "@renderer/components/ai-chat/agent-picker/cli-login-loop"
@@ -125,12 +126,16 @@ export function ComposerFooter({
   const movedLibrary = simpleChrome || moved.library
   const movedMeter = simpleChrome || moved.meter
   const overflowSection =
-    hasMovedChips || movedMeter || movedLibrary || movedPreview ? ({ close, openPreview }: ComposerOverflowActions) => (
+    hasMovedChips || movedMeter || movedLibrary || movedPreview ? ({ close, keepEditorFocus }: ComposerOverflowActions) => (
       <FooterOverflowSection
         optional={optional}
         chips={hasMovedChips}
         meter={movedMeter}
         library={movedLibrary}
+        onPromptInserted={simpleChrome && !previewOpen ? () => {
+          keepEditorFocus()
+          focusComposerEndAfterPaint()
+        } : undefined}
         extra={simpleChrome ? (
           <>
             <ComposerModelChip modelId={modelId} modelLabel={modelLabel} models={models} inlineFeedback={false} onSwitched={close} />
@@ -140,7 +145,7 @@ export function ComposerFooter({
         preview={movedPreview}
         previewOpen={previewOpen}
         onPreviewToggle={onPreviewToggle ? () => {
-          if (simpleChrome && !previewOpen) openPreview()
+          if (simpleChrome && !previewOpen) keepEditorFocus()
           onPreviewToggle()
         } : undefined}
       />
@@ -254,6 +259,7 @@ function FooterOverflowSection({
   chips,
   meter,
   library,
+  onPromptInserted,
   extra,
   preview,
   previewOpen,
@@ -263,6 +269,7 @@ function FooterOverflowSection({
   chips: boolean
   meter: boolean
   library: boolean
+  onPromptInserted?: () => void
   extra?: ReactNode
   preview: boolean
   previewOpen: boolean
@@ -286,7 +293,7 @@ function FooterOverflowSection({
         <div className="flex flex-wrap items-center gap-1.5 [&_[data-session-meter]]:inline-flex">
           {extra}
           {meter ? <SessionMeter /> : null}
-          {library ? <ComposerPromptLibraryButton /> : null}
+          {library ? <ComposerPromptLibraryButton onInserted={onPromptInserted} /> : null}
           {preview && onPreviewToggle ? (
             <ComposerPreviewToggle previewOpen={previewOpen} onToggle={onPreviewToggle} />
           ) : null}

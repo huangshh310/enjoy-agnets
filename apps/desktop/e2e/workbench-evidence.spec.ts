@@ -483,6 +483,18 @@ test("工作台云端验收：中文项目和会话、英文深色键盘关闭�
     await page.keyboard.press("Escape")
     await expect(composer).toBeFocused()
     await expect(composer).toHaveValue("**保留草稿**")
+    await page.evaluate(() => window.ide.settings.savePromptLibraryEntry({
+      text: "追加一条可编辑提示",
+      starred: true
+    }))
+    await more.click()
+    await extras.getByTestId("prompt-library-button").click()
+    await expect(page.getByTestId("prompt-library-search")).toBeFocused()
+    await page.getByTestId("prompt-library-starred")
+      .getByRole("button", { name: "追加一条可编辑提示", exact: true }).click()
+    await expect(extras).toHaveCount(0)
+    await expect(composer).toBeFocused()
+    await expect(composer).toHaveValue("**保留草稿**\n\n追加一条可编辑提示")
   })
   await withWorkbench(narrow, async (page) => {
     await expectHeaderGeometry(page, narrowTitles.length, true, true)

@@ -14,7 +14,7 @@ import { SessionHeartbeatForm } from "./session-heartbeat-form"
 import { AppsnapWindowPicker } from "./appsnap-window-picker"
 import type { FooterDotTone } from "./use-footer-optional-chips"
 
-export type ComposerOverflowActions = { close: () => void; openPreview: () => void }
+export type ComposerOverflowActions = { close: () => void; keepEditorFocus: () => void }
 
 export function ComposerOverflowMenu({
   overflowSection,
@@ -33,7 +33,7 @@ export function ComposerOverflowMenu({
   const statusId = useId()
   const label = t(compactLabel ? "chat.composerMore" : "chat.composerOverflow")
   const [open, setOpen] = useState(false)
-  const openingPreview = useRef(false)
+  const editorTakesFocus = useRef(false)
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   // 「管理扩展」关掉内层后会导航；Composer 在设置页后仍常驻，外层也要关，否则回来残留一层。
   useEffect(() => {
@@ -71,8 +71,8 @@ export function ComposerOverflowMenu({
           align="end"
           sideOffset={6}
           onCloseAutoFocus={(event) => {
-            if (!openingPreview.current) return
-            openingPreview.current = false
+            if (!editorTakesFocus.current) return
+            editorTakesFocus.current = false
             event.preventDefault()
           }}
           className={cx(
@@ -90,8 +90,8 @@ export function ComposerOverflowMenu({
               {compactLabel ? <p className="text-caption-1-semibold text-text-primary">{label}</p> : null}
               {overflowSection({
                 close: () => setOpen(false),
-                openPreview: () => {
-                  openingPreview.current = true
+                keepEditorFocus: () => {
+                  editorTakesFocus.current = true
                   setOpen(false)
                 }
               })}

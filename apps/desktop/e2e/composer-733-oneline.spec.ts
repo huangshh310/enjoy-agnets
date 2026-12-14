@@ -674,7 +674,14 @@ for (const lang of ["zh", "en"] as const) {
       // L0 菜单原文（对比 L3b 时去掉小节后的文本）
       await overflow.click()
       await expect(menuContent(window)).toBeVisible()
-      const menuText0 = (await menuContent(window).innerText()).trim()
+      const menuText0 = await menuContent(window).evaluate((el) => {
+        const clone = el.cloneNode(true) as HTMLElement
+        clone.querySelector('[data-testid="composer-overflow-footer-items"]')?.remove()
+        document.body.appendChild(clone)
+        const text = clone.innerText.trim()
+        clone.remove()
+        return text
+      })
       await window.keyboard.press("Escape")
       await expect(menuContent(window)).toHaveCount(0)
       // 黄色判据（chip 侧）
