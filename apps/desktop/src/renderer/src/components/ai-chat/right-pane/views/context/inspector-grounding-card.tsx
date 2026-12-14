@@ -24,10 +24,10 @@ export function InspectorGroundingCard({
   const activeChipsCount = chips.filter((chip) => chip.enabled !== false).length
 
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-separator-border/70 bg-background-primary-default p-3.5 shadow-2xs">
+    <section className="flex flex-col gap-3 px-1 py-3">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-1.5 text-caption-1-medium font-semibold text-text-primary">
-          <RiBookOpenLine className="size-4 text-accent-500" />
+          <RiBookOpenLine className="size-4 text-foreground-icon-secondary" />
           <span>{t("chat.inspectorActiveSources")}</span>
         </div>
         {chips.length > 0 ? (
@@ -55,7 +55,7 @@ function WorkspaceRow({
 }) {
   const t = useT()
   return (
-    <div className="flex items-center justify-between rounded-lg border border-separator-border/50 bg-background-secondary-default/30 px-2.5 py-1.5 text-caption-2-medium">
+    <div className="flex items-center justify-between gap-2 text-caption-2-medium">
       <div className="flex min-w-0 items-center gap-1.5">
         <RiFolder6Line className="size-3.5 shrink-0 text-accent-500" />
         <span className="truncate font-medium text-text-primary">
@@ -84,7 +84,7 @@ function ChipSection({ chips }: { chips: SessionContextChip[] }) {
         ) : null}
       </div>
       {chips.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-separator-border/60 bg-background-secondary-default/20 px-2.5 py-2 text-center text-caption-2-regular text-text-tertiary">
+        <div className="text-caption-1-regular text-text-secondary">
           {t("chat.inspectorEmptyChips")}
         </div>
       ) : (
@@ -117,7 +117,7 @@ function SourceList({
             key={`${source.path}-${index}`}
             type="button"
             onClick={() => onSelectSource?.(source)}
-            className="flex items-center gap-2 rounded-lg border border-border-button-default/50 bg-background-secondary-default/30 px-2.5 py-1.5 text-left transition-colors hover:bg-background-secondary-hover"
+            className="flex items-center gap-2 focus-ring rounded-md px-2 py-1.5 text-left transition-colors hover:bg-background-secondary-hover"
           >
             <RiSparklingFill className="size-3.5 shrink-0 text-accent-500" />
             <div className="min-w-0 flex-1 font-mono">

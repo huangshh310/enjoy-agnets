@@ -75,7 +75,7 @@ function PermissionModeRow({
   return (
     <SettingsRow title={t("settings.general.permissionMode")} description={t("settings.permissions.modeDesc")}>
       <Select value={kind} onValueChange={(val) => onPick(val as PermissionMode)}>
-        <SelectTrigger className="w-44">
+        <SelectTrigger className="w-44" aria-label={t("settings.general.permissionMode")}>
           <SelectValue placeholder={t("settings.permissions.selectMode")} />
         </SelectTrigger>
         <SelectContent align="end">
@@ -116,7 +116,7 @@ function FlagRow({
 }) {
   return (
     <SettingsRow title={title} description={description}>
-      <Switch checked={checked} onCheckedChange={onCheckedChange} />
+      <Switch aria-label={title} checked={checked} onCheckedChange={onCheckedChange} />
     </SettingsRow>
   )
 }

@@ -11,6 +11,10 @@
     />
     <script>
       (function () {
+        // 标题栏与外框按宿主系统分流；在首帧前标记，不依赖设置或 GPU 探测完成。
+        if (navigator.platform.startsWith("Win")) {
+          document.documentElement.dataset.windowPlatform = "win32";
+        }
         try {
           var dark = localStorage.getItem("boardui:theme") === "dark";
           document.documentElement.classList.toggle("dark", dark);

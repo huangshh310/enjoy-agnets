@@ -28,13 +28,13 @@ export function useTerminalSession(workspaceId: string | null) {
         setSessionId(result.sessionId)
       })
       .catch((caught: unknown) => {
-        setError(caught instanceof Error ? caught.message : t("chat.terminalFailed"))
+        if (!cancelled) setError(caught instanceof Error ? caught.message : "")
       })
     return () => {
       cancelled = true
       if (sessionRef.current) void getIde().terminal.close({ sessionId: sessionRef.current })
     }
-  }, [workspaceId, t])
+  }, [workspaceId])
 
-  return { sessionId, error }
+  return { sessionId, error: error === "" ? t("chat.terminalFailed") : error }
 }

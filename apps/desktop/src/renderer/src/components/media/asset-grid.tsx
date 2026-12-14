@@ -118,9 +118,9 @@ function AssetGridHeader({
 function AssetGridEmpty() {
   const t = useT()
   return (
-    <div className="flex min-h-0 flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-border-button-default bg-background-secondary-default/40 px-6 py-12 text-center">
-      <div className="flex size-12 items-center justify-center rounded-2xl bg-background-tertiary-default text-text-tertiary">
-        <RiImageLine className="size-6" />
+    <div data-testid="media-grid-empty" className="flex min-h-0 flex-1 flex-col items-center justify-center px-6 py-8 text-center">
+      <div className="flex size-8 items-center justify-center rounded-md bg-background-tertiary-default text-text-secondary">
+        <RiImageLine aria-hidden className="size-4" />
       </div>
       <p className="mt-3 text-body-semibold text-text-primary">{t("pages.media.noAssets")}</p>
       <p className="mt-1 max-w-xs text-caption-1-medium text-text-secondary">

@@ -21,7 +21,7 @@
   }
 
   [data-context-inspector-dashboard] > section {
-    border-radius: 0.5rem;
+    border-radius: 0;
     box-shadow: none;
   }
 
@@ -150,4 +150,122 @@
 
 @keyframes enjoy-inspector-tab-entry {
   from { opacity: 0; }
+}
+
+/* 模块页也共享连续工作台：轨道在外，情境栏和内容只隔一条细边。 */
+[data-skin="classic"] [data-shell-canvas]:not([data-chat-module]) > [data-testid="nav-card-slot"] > [data-nav-card][data-overlay="true"] {
+  border-radius: 0;
+}
+
+@media (min-width: 900px) and (min-height: 601px) {
+  [data-skin="classic"] [data-shell-canvas]:not([data-chat-module]):has(> [data-nav-card][data-collapsed="false"][data-overlay="false"]):not(:has([data-remote-status-strip])) {
+    --workbench-nav-width: 304px;
+    column-gap: 0;
+    padding-inline: 4px;
+    padding-block-end: 4px;
+
+    > [data-nav-card] {
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+    }
+
+    [data-workbench-rail] {
+      border-inline-end: 0;
+    }
+
+    [data-nav-context] {
+      border-start-start-radius: var(--radius-2lg);
+      border-end-start-radius: var(--radius-2lg);
+      border-block: 1px solid var(--color-separator-border);
+      border-inline-start: 1px solid var(--color-separator-border);
+      background-color: var(--color-background-secondary-default);
+      overflow: hidden;
+    }
+
+    [data-testid="secondary-page-main"] {
+      border-start-start-radius: 0;
+      border-end-start-radius: 0;
+      border-color: var(--color-separator-border);
+    }
+
+    > .skin-ambient-glow {
+      display: none;
+    }
+  }
+}
+
+[data-skin="classic"] [data-testid="settings-summary"] {
+  box-shadow: none;
+}
+
+/* 情境栏只用底色标记当前项。键盘焦点与选中正交，不让 UA 在指针切换时画黑框。 */
+.module-nav-row:focus {
+  outline: none;
+}
+
+.module-nav-row:focus-visible {
+  outline: 2px solid var(--color-text-tertiary);
+  outline-offset: -2px;
+}
+
+@media (forced-colors: active) {
+  .module-nav-row:is([aria-current="page"], [aria-pressed="true"]) {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+
+  .module-nav-row:is([aria-current="page"], [aria-pressed="true"]) :is(svg, span) {
+    color: HighlightText;
+  }
+
+  .module-nav-row:focus-visible {
+    outline-color: Highlight;
+  }
+
+  .module-nav-row:is([aria-current="page"], [aria-pressed="true"]):focus-visible {
+    outline-color: HighlightText;
+  }
+}
+
+/* 新会话把问候放在输入框上方可用空间的中间，输入框仍贴底。
+   静态点阵渐隐到四周和标题背后，保持文字对比且完全透传鼠标。 */
+@media (min-width: 900px) and (min-height: 601px) and (forced-colors: none) {
+  [data-skin="classic"] :is(
+    [data-testid="no-project-empty"]:not([data-empty-canvas-drag]),
+    [data-empty-landing]:not(:has([data-testid="queued-followups-docked"])) [data-testid="empty-start-upper"]
+  )::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    content: "";
+    pointer-events: none;
+    background-image: radial-gradient(circle at center, color-mix(in srgb, var(--color-text-primary) 15%, transparent) 0.85px, transparent 1px);
+    background-position: center;
+    background-size: 15px 15px;
+    mask-image: radial-gradient(ellipse closest-side at center, transparent 0% 39%, #000 68%, transparent 100%);
+  }
+}
+
+@media (min-width: 900px) and (min-height: 601px) {
+  [data-skin="classic"] [data-empty-landing]:not(:has([data-testid="queued-followups-docked"])) {
+    [data-testid="empty-start-upper"] {
+      padding-block: 1rem;
+    }
+
+    .empty-landing-mark {
+      display: block;
+    }
+
+    [data-testid="empty-session-heading"] h1 {
+      font-size: var(--text-title-1-medium);
+      line-height: var(--text-title-1-medium--line-height);
+    }
+
+    .empty-landing-hint {
+      display: none;
+    }
+  }
 }

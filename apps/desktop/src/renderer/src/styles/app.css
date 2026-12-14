@@ -14,3 +14,13 @@ body,
   width: 100%;
 }
 
+/* Windows 透明无边框窗：软件合成降级只铺实 WindowFrame 和内部画布。
+   globals.css 的 GPU 回退比普通 body / #root 选择器优先级高，会把四角补成方块。 */
+html[data-window-platform="win32"]:not([data-gpu-compositing="on"]) :is(body, #root) {
+  background: transparent !important;
+}
+
+/* 仅调整经典皮肤的普通窗口；最大化仍贴边，保留其他皮肤的外框形状。 */
+html[data-window-platform="win32"][data-skin="classic"] [data-testid="window-frame"]:not(.rounded-none) {
+  border-radius: 8px;
+}

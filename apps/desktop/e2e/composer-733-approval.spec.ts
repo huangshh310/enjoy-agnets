@@ -548,7 +548,20 @@ for (const [lang, count, cu] of CELLS) {
         ["down", Array.from({ length: 121 }, (_, i) => 600 - i)]
       ] as const) {
         await startFrames(page)
-        for (const h of heights) { await page.setViewportSize({ width: 733, height: h }); await page.waitForTimeout(32) }
+        for (const h of heights) {
+          await page.setViewportSize({ width: 733, height: h })
+          // CDP can advance even when Chromium temporarily stops painting. Require the
+          // existing post-layout recorder to see every pixel step, not just innerHeight.
+          const frame = await page.waitForFunction((height) => {
+            const frames = (globalThis as typeof globalThis & {
+              __apclipFrames?: { frames: Array<{ w: number; h: number }> }
+            }).__apclipFrames?.frames
+            const latest = frames?.at(-1)
+            const previous = frames?.at(-2)
+            return latest?.w === 733 && latest.h === height && previous?.w === 733 && previous.h === height
+          }, h, { timeout: 10_000 })
+          await frame.dispose()
+        }
         await settle(page)
         const r = await endFrames(page, info, `${tag}-height-${direction}`, { maxTransitions: 1 })
         if (direction === "up") {

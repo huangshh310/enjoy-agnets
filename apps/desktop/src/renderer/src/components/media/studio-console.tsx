@@ -17,8 +17,6 @@ import { useT } from "@renderer/i18n"
 import type { StudioGenerateKind, StudioMode } from "./media-page.types"
 import { getStudioModes, type StudioModeEntry } from "./studio-modes"
 
-const FOCUS_RING = "outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring"
-
 type StudioGeneratorPanelProps = {
   mode: StudioMode
   onModeChange: (mode: StudioMode) => void
@@ -56,7 +54,7 @@ export function StudioGeneratorPanel({
   const canSubmit = Boolean(sessionId && modelId && isCapable && !isGenerating)
 
   return (
-    <section className="relative flex shrink-0 flex-col gap-2.5 rounded-2xl border border-border-button-default bg-background-primary-default p-3 shadow-xs">
+    <section data-testid="media-studio-console" className="flex shrink-0 flex-col gap-2.5 border-b border-separator-border pb-3">
       <StudioModeTabs
         mode={mode}
         experimentalMedia={experimentalMedia}
@@ -108,7 +106,7 @@ function StudioModeTabs({
   const studioModes = getStudioModes(t)
   return (
     <div className="flex items-center justify-between gap-2 flex-wrap">
-      <div className="flex items-center gap-1 rounded-xl bg-background-secondary-default p-1">
+      <div className="flex flex-wrap items-center gap-1">
         {studioModes.map((entry) => (
           <ModeTab
             key={entry.id}
@@ -120,9 +118,9 @@ function StudioModeTabs({
           />
         ))}
       </div>
-      <div className="flex items-center gap-1.5 rounded-lg bg-background-secondary-default px-2.5 py-1 text-caption-2-medium text-text-tertiary">
+      <div className="flex min-w-0 items-center gap-1.5 px-1 py-1 text-caption-2-medium text-text-tertiary">
         <span>{t("pages.media.modelLabel")}</span>
-        <span className="font-mono text-caption-2-semibold text-text-primary">
+        <span className="truncate font-mono text-caption-2-semibold text-text-primary">
           {modelId || t("pages.media.modelNone")}
         </span>
       </div>
@@ -147,19 +145,19 @@ function ModeTab({
   return (
     <button
       type="button"
+      aria-pressed={active}
       disabled={locked}
       title={locked ? t("pages.media.enableExperimentalVideo") : undefined}
       onClick={onSelect}
       className={cx(
-        "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-caption-1-medium transition-colors",
-        FOCUS_RING,
+        "module-nav-row inline-flex min-h-7 items-center gap-1.5 rounded-md px-2 py-1 text-caption-1-medium",
         locked && "cursor-not-allowed opacity-50",
         active
-          ? "bg-background-primary-default text-caption-1-semibold text-text-primary shadow-xs"
+          ? "bg-background-tertiary-default text-caption-1-semibold text-text-primary"
           : "text-text-secondary hover:bg-background-tertiary-default/50 hover:text-text-primary"
       )}
     >
-      <Icon className={cx("size-3.5", active ? "text-accent-500" : "text-text-tertiary")} />
+      <Icon className="size-3.5" aria-hidden />
       <span>{label}</span>
     </button>
   )
@@ -222,7 +220,7 @@ function TranscribeActions({
   const ready = canSubmit && Boolean(selectedAudioAsset)
   return (
     <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-      <div className="flex h-9 flex-1 min-w-0 items-center rounded-xl border border-border-button-default bg-background-secondary-default px-3 text-caption-1-medium">
+      <div className="flex h-9 flex-1 min-w-0 items-center rounded-md border border-border-button-default bg-background-secondary-default px-3 text-caption-1-medium">
         {selectedAudioAsset ? (
           <div className="flex items-center gap-2 min-w-0">
             <RiFileLine className="size-4 shrink-0 text-accent-500" />
@@ -280,7 +278,7 @@ function PromptActions({
         value={prompt}
         onChange={(event) => onPromptChange(event.target.value)}
         placeholder={placeholder}
-        className="h-9 flex-1 rounded-xl bg-background-secondary-default text-caption-1-medium focus-visible:bg-background-primary-default"
+        className="h-9 flex-1 rounded-md bg-background-secondary-default text-caption-1-medium focus-visible:bg-background-primary-default"
         onKeyDown={(event) => {
           if (event.key === "Enter" && !event.shiftKey && ready) onGenerate(mode)
         }}

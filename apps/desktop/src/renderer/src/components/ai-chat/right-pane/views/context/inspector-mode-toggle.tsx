@@ -18,16 +18,16 @@ export function InspectorModeToggle({
   const t = useT()
 
   return (
-    <div className="inline-flex rounded-lg border border-separator-border/80 bg-background-secondary-default/50 p-0.5 text-caption-2-medium">
+    <div className="inline-flex flex-wrap gap-1 text-caption-1-medium">
       <ModeButton
         active={tabMode === "dashboard"}
-        icon={<RiDashboardLine className="size-3 text-accent-500" />}
+        icon={<RiDashboardLine className="size-3.5" aria-hidden />}
         label={t("chat.inspectorDashboard")}
         onClick={() => onChange("dashboard")}
       />
       <ModeButton
         active={tabMode === "raw"}
-        icon={<RiCodeSSlashLine className="size-3 text-accent-500" />}
+        icon={<RiCodeSSlashLine className="size-3.5" aria-hidden />}
         label={t("chat.inspectorRaw")}
         onClick={() => onChange("raw")}
       />
@@ -49,12 +49,13 @@ function ModeButton({
   return (
     <button
       type="button"
+      aria-pressed={active}
       onClick={onClick}
       className={cx(
-        "inline-flex cursor-pointer items-center gap-1 rounded-md px-2.5 py-1 transition-all",
+        "focus-ring inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 transition-colors motion-reduce:transition-none",
         active
-          ? "bg-background-primary-default font-semibold text-text-primary shadow-2xs"
-          : "text-text-secondary hover:text-text-primary"
+          ? "bg-background-secondary-hover text-text-primary"
+          : "text-text-secondary hover:bg-background-secondary-default hover:text-text-primary"
       )}
     >
       {icon}

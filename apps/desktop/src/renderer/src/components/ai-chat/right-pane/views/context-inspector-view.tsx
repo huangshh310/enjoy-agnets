@@ -27,11 +27,11 @@ export function ContextInspectorView({ workspaceId }: { workspaceId: string | nu
   return (
     <div
       className={cx(
-        "flex h-full min-h-0 flex-1 flex-col gap-2.5 overflow-hidden px-3.5 py-3",
+        "flex h-full min-h-0 flex-1 flex-col overflow-hidden px-3 py-2",
         tabMode === "dashboard" && "select-none"
       )}
     >
-      <div className="flex items-center justify-between gap-2 border-b border-separator-border/60 pb-2">
+      <div className="flex items-center justify-between gap-2 border-b border-separator-border pb-2">
         <InspectorModeToggle tabMode={tabMode} onChange={setTabMode} />
       </div>
       {tabMode === "raw" ? (
@@ -56,7 +56,10 @@ function DashboardBody({
   onSelectSource: (source: CitedSource) => void
 }) {
   return (
-    <div data-context-inspector-dashboard="" className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-0.5">
+    <div
+      data-context-inspector-dashboard=""
+      className="@container flex min-h-0 flex-1 flex-col overflow-y-auto pr-0.5 [&>section]:relative [&>section]:shrink-0 [&>section+section]:before:absolute [&>section+section]:before:inset-x-0 [&>section+section]:before:top-0 [&>section+section]:before:h-px [&>section+section]:before:bg-separator-border"
+    >
       <InspectorTokenSpectrum stats={data.tokenStats} compaction={data.compaction} modelLabel={data.modelLabel} />
       <InspectorCompactionCard sessionId={data.sessionId} messageCount={data.messages.length} />
       <InspectorTurnWatermark perf={data.turnPerf} />

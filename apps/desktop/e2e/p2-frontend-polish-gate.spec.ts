@@ -85,7 +85,7 @@ test("P2 前端收口 soft · 4 屏自门", async () => {
     const pane = window.locator("[data-terminal-pane]")
     await expect(pane).toBeVisible({ timeout: 15_000 })
     // stub 会 seed echo；再手打一行保证 WebLinks 可感（xterm 画在 canvas，body.innerText 不可靠）
-    await pane.click({ position: { x: 40, y: 40 } }).catch(() => undefined)
+    await pane.locator(".xterm").click({ position: { x: 24, y: 12 } })
     await window.keyboard.type("echo https://example.com/docs")
     await window.keyboard.press("Enter")
     await window.waitForTimeout(1200)
@@ -95,12 +95,24 @@ test("P2 前端收口 soft · 4 屏自门", async () => {
     await expect(findBar).toBeVisible({ timeout: 8_000 })
     await findBar.locator("input").fill("example")
     await window.waitForTimeout(400)
-    const rendererMode = await pane.getAttribute("data-xterm-renderer")
+    const host = pane.locator("[data-xterm-renderer]")
+    const rendererMode = await host.getAttribute("data-xterm-renderer")
+    await expect(findBar.locator("input")).toBeFocused()
+    expect(await findBar.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    expect((await findBar.boundingBox())!.y + (await findBar.boundingBox())!.height)
+      .toBeLessThanOrEqual((await host.boundingBox())!.y + 1)
     await window.screenshot({ path: join(SHOTS, "02-terminal-addon-search.png") })
     writeFileSync(
       join(SHOTS, "terminal-addon-sample.json"),
       JSON.stringify({ rendererMode, findBar: true }, null, 2)
     )
+
+    await window.keyboard.press("Escape")
+    await expect(findBar).toHaveCount(0)
+    await expect(pane.locator(".xterm-helper-textarea")).toBeFocused()
+    await pane.getByRole("button", { name: "在终端查找…" }).click()
+    await expect(findBar.locator("input")).toHaveValue("")
+    await window.keyboard.press("Escape")
 
     // ── 屏③ 外链走 main：点链接 → shell.openExternal 记录；renderer 无 window.open ──
     await app.evaluate(({ shell }) => {

@@ -442,9 +442,20 @@ function checks(ctx: Ctx): Check[] {
   add("P2-5", `图标轨·悬停（${tag}）`, GRAPHIC, col(ctx, "sidebar", railIdleIcon!), stack(ctx, "sidebar", side, railHoverBg!))
   add("P2-5", `图标轨·选中（${tag}）`, GRAPHIC, col(ctx, "sidebar", railActiveIcon!), stack(ctx, "sidebar", side, railActiveBg!))
 
-  assert.match(src("components/app-shell/chrome/module-nav.tsx"), /bg-background-tertiary-default\/80 /)
-  const navSearch = stack(ctx, "sidebar", side, "background-tertiary-default/80")
-  add("P2-5", `设置导航·搜索框输入字（${tag}）`, TEXT, col(ctx, "sidebar", "text-primary"), navSearch)
+  const moduleNav = src("components/app-shell/chrome/module-nav.tsx")
+  const [, moduleSearchClass] = pick(moduleNav, /<label className="([^"]+)"/, "模块搜索框")
+  const [, moduleSearchToken] = pick(moduleSearchClass!, / bg-([\w-]+) /, "模块搜索框常态底色")
+  const navSearch = stack(ctx, "sidebar", side, moduleSearchToken!)
+  add("P2-5", `模块导航·搜索框输入字（${tag}）`, TEXT, col(ctx, "sidebar", "text-primary"), navSearch)
+  const moduleList = src("components/app-shell/chrome/module-nav-list.tsx")
+  const [, moduleActiveBg, moduleActiveFg] = pick(moduleList, /selected\s*\? "bg-([\w-]+) text-([\w-]+)"/, "模块选中行底色、文字")
+  const moduleSelected = stack(ctx, "sidebar", side, moduleActiveBg!)
+  add("P2-5", `模块导航·选中行文字（${tag}）`, TEXT, col(ctx, "sidebar", moduleActiveFg!), moduleSelected)
+  add("P2-5", `模块导航·选中行数量（${tag}）`, TEXT, col(ctx, "sidebar", "text-secondary"), moduleSelected)
+  const [, moduleOutline] = pick(src("components/app-shell/workbench-frame.css"), /\.module-nav-row:focus-visible\s*\{\s*outline: 2px solid var\(--color-([\w-]+)\)/, "模块导航键盘描边")
+  for (const [state, bg] of [["常态", side], ["选中", moduleSelected]] as const) {
+    add("P2-5", `模块导航·键盘描边 ${state}（${tag}）`, GRAPHIC, col(ctx, "sidebar", moduleOutline!), bg)
+  }
 
   // P2-6 外观页·未选中的皮肤名（常态 / 悬停）
   const skin = src("components/settings/appearance/appearance-skin-card.tsx")

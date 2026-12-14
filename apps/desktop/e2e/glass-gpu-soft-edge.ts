@@ -79,6 +79,7 @@ export async function dumpSidebarEdgeStrip(window: Page) {
       canvas: canvas ? dumpEl(canvas) : null,
       frame: frame ? dumpEl(frame) : null,
       body: dumpEl(document.body),
+      root: dumpEl(document.getElementById("root")!),
       points
     }
   })
@@ -92,7 +93,10 @@ export async function assertAmbientHidden(window: Page) {
   }
   expect(opaque(dump.canvas?.bg)).toBeTruthy()
   expect(opaque(dump.frame?.bg)).toBeTruthy()
-  expect(opaque(dump.body.bg)).toBeTruthy()
+  // Windows 的透明窗底必须露出四个圆角，实心回退从 frame 开始。
+  for (const layer of [dump.body, dump.root]) {
+    expect(opaque(layer.bg), layer.tag).toBe(process.platform !== "win32")
+  }
   return dump
 }
 

@@ -225,6 +225,8 @@ function ChatThreadBody(props: {
       <AttentionNeedsBar />
       <div
         data-empty-stage={props.empty || undefined}
+        data-empty-landing={props.empty && !running && !error && !notice && !pendingApproval &&
+          !environmentOpen && !findOpen && workspaceKind !== "ssh" ? "" : undefined}
         data-thread-reading-frame={!props.empty && !props.historyPending && !pendingApproval ? "" : undefined}
         className={
           props.empty
@@ -237,7 +239,7 @@ function ChatThreadBody(props: {
           // col-reverse：工具行与红卡贴底（贴 Composer），放不下时滚动原点也在底部，红卡先露、问候往上滚。
           <div
             data-testid="empty-start-upper"
-            className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto pt-8 [@media(max-height:560px)]:pt-3"
+            className="relative isolate flex min-h-0 flex-1 flex-col-reverse overflow-y-auto pt-8 [@media(max-height:560px)]:pt-3"
           >
             {/* E1：首字前失败回滚后会话又是空的（落地页），排队区连同暂停说明行也要紧贴输入框上方（col-reverse 的第一个子元素在最下面）。
                 和下面 max-w-3xl 的输入框同宽。 */}

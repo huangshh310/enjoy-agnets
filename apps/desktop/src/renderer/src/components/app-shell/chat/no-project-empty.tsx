@@ -2,6 +2,7 @@
  * 无项目主区：说明在钮上面，中等主操作，可拖入文件夹。不替用户弹系统窗。
  */
 import { useState, type DragEvent } from "react"
+import { RiFolderLine } from "@remixicon/react"
 import { Button } from "@/components/ui/button"
 import { cx } from "@/utils/cx"
 import { loadWorkspace, type WorkspaceRow } from "@renderer/hooks/use-agent-session"
@@ -31,6 +32,7 @@ export function NoProjectEmpty() {
   return (
     <div
       data-testid="no-project-empty"
+      data-empty-canvas-drag={over ? "" : undefined}
       onDragOver={(event) => keepDrop(event, setOver)}
       onDragLeave={() => setOver(false)}
       onDrop={(event) => {
@@ -39,31 +41,37 @@ export function NoProjectEmpty() {
         if (dropped) void open(dropped)
       }}
       className={cx(
-        "flex flex-1 flex-col items-center justify-center gap-3 px-8 text-center",
+        "relative isolate flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-6 text-center",
         over && "bg-text-primary/5"
       )}
     >
-      <p className="max-w-sm text-body-medium text-text-secondary">{t("chat.noProjectEmpty")}</p>
-      {nudge ? (
-        <p data-testid="no-project-new-chat-hint" className="max-w-sm text-caption-1-medium text-text-secondary">
-          {t("chat.noProjectNewChatHint")}
-        </p>
-      ) : null}
-      <span className={cx("rounded-xl p-1", nudge && "ring-1 ring-border-button-default")}>
-        <Button
-          type="button"
-          variant="outline"
-          data-testid="no-project-select-folder"
-          className="h-9"
-          disabled={busy}
-          onClick={() => {
-            useNoProjectNudge.getState().clear()
-            void open()
-          }}
-        >
-          {t("chat.selectFolder")}
-        </Button>
-      </span>
+      <div data-testid="no-project-heading" className="my-auto flex w-full max-w-md shrink-0 flex-col items-center gap-3 py-4">
+        <span className="grid size-9 place-items-center rounded-md bg-background-secondary-default text-text-primary">
+          <RiFolderLine aria-hidden className="size-4" />
+        </span>
+        <h1 className="text-title-3-medium text-text-primary">{t("chat.noProjectHeading")}</h1>
+        <p className="max-w-sm text-body-medium text-text-secondary">{t("chat.noProjectEmpty")}</p>
+        {nudge ? (
+          <p data-testid="no-project-new-chat-hint" className="max-w-sm text-caption-1-medium text-text-secondary">
+            {t("chat.noProjectNewChatHint")}
+          </p>
+        ) : null}
+        <span className={cx("rounded-md p-1", nudge && "ring-1 ring-border-button-default")}>
+          <Button
+            type="button"
+            variant="outline"
+            data-testid="no-project-select-folder"
+            className="h-9 rounded-md"
+            disabled={busy}
+            onClick={() => {
+              useNoProjectNudge.getState().clear()
+              void open()
+            }}
+          >
+            {t("chat.selectFolder")}
+          </Button>
+        </span>
+      </div>
     </div>
   )
 }
