@@ -259,6 +259,17 @@ async function exerciseSessionTabOverflow(page: Page) {
   await page.keyboard.press("Escape")
   await expect(chooser).toBeFocused()
 
+  // 菜单打开期间放宽后，触发钮会消失；Esc 将焦点交给仍选中的标签。
+  await page.keyboard.press("Enter")
+  await expect(menu).toBeVisible()
+  await page.setViewportSize({ width: 1900, height: narrow.height })
+  await expect.poll(() => strip.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+  await page.keyboard.press("Escape")
+  await expect(previous).toBeFocused()
+  await expect(chooser).toHaveCount(0)
+  await page.setViewportSize({ width: narrow.width, height: narrow.height })
+  await expect(chooser).toBeInViewport({ ratio: 1 })
+  await chooser.focus()
   await page.keyboard.press("Enter")
   const hidden = menu.locator("[data-hidden-session-id]").first()
   await expect(hidden).toBeFocused()

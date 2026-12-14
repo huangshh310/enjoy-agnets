@@ -25,9 +25,11 @@ export function SessionTabOverflow({ rail, entries }: {
     const strip = rail.current
     if (!strip || strip.closest("[inert]")) return
     const chips = Array.from(strip.querySelectorAll<HTMLElement>("[data-session-id]"))
+    const bounds = strip.getBoundingClientRect()
     const chip = id
       ? chips.find((el) => el.dataset.sessionId === id)
-      : !hidden.length ? chips.find((el) => el.dataset.active === "true") : null
+      : !chips.some((el) => sessionChipClipped(el, bounds))
+        ? chips.find((el) => el.dataset.active === "true") : null
     const button = chip?.querySelector<HTMLButtonElement>('[role="tab"]')
     if (!chip || !button) return
     event.preventDefault()
@@ -82,11 +84,9 @@ function useClippedSessionIds(rail: RefObject<HTMLDivElement | null>, entries: S
     const measure = () => {
       frame = 0
       const bounds = strip.getBoundingClientRect()
-      const next = bounds.width ? chips.flatMap((chip) => {
-        const { left, right } = chip.getBoundingClientRect()
-        return chip.dataset.sessionId && (left < bounds.left - 1 || right > bounds.right + 1)
-          ? [chip.dataset.sessionId] : []
-      }) : []
+      const next = chips.flatMap((chip) =>
+        chip.dataset.sessionId && sessionChipClipped(chip, bounds) ? [chip.dataset.sessionId] : []
+      )
       setHidden((old) => old.length === next.length && old.every((id, i) => id === next[i]) ? old : next)
     }
     const schedule = () => { if (!frame) frame = requestAnimationFrame(measure) }
@@ -102,6 +102,12 @@ function useClippedSessionIds(rail: RefObject<HTMLDivElement | null>, entries: S
     }
   }, [rail, entries])
   return hidden
+}
+
+function sessionChipClipped(chip: HTMLElement, bounds: DOMRect) {
+  if (!bounds.width) return false
+  const { left, right } = chip.getBoundingClientRect()
+  return left < bounds.left - 1 || right > bounds.right + 1
 }
 
 export function revealSessionChip(strip: HTMLDivElement, chip: HTMLElement) {
