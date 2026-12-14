@@ -198,6 +198,22 @@ export function useComposerTrayBudget(args: {
     if (observer && clipShell?.parentElement) observer.observe(clipShell.parentElement)
     const dock = conv?.querySelector('[data-testid="permission-dock"]') ?? null
     if (observer && dock) observer.observe(dock)
+
+    // The queue can fold after a resize without resizing the conversation or the approval dock:
+    // the footer moves, and its minimum content demand changes, but neither box gets an RO event.
+    const readQueue = () => conv?.querySelector(':scope > [data-testid="queued-followups-docked"]') ?? null
+    let queue = readQueue()
+    if (queue) observer?.observe(queue)
+    const queueMountObserver = conv && typeof MutationObserver !== "undefined" ? new MutationObserver(() => {
+      const next = readQueue()
+      if (next === queue) return
+      if (queue) observer?.unobserve(queue)
+      queue = next
+      if (queue) observer?.observe(queue)
+      syncMeasure()
+    }) : null
+    if (conv) queueMountObserver?.observe(conv, { childList: true })
+
     window.addEventListener("resize", syncMeasure)
     const unsubscribe = subscribeComposerAssets((items) => {
       if (items.length === attachCount) return
@@ -206,6 +222,7 @@ export function useComposerTrayBudget(args: {
       measure()
     })
     return () => {
+      queueMountObserver?.disconnect()
       observer?.disconnect()
       window.removeEventListener("resize", syncMeasure)
       unsubscribe()

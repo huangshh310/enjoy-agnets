@@ -65,8 +65,16 @@ test("P2 E8 提示收藏 soft · 4 屏自门", async () => {
     await window.getByTestId("composer-send").click()
     await window.waitForTimeout(1200)
 
+    const footer = window.getByTestId("composer-footer-row")
+    const libraryButton = window.getByTestId("prompt-library-button")
+    const more = footer.getByTestId("composer-overflow")
+    const openLibrary = async () => {
+      if (!(await libraryButton.isVisible())) await more.click()
+      await libraryButton.click()
+    }
+
     // ── 屏① 打开面板 + 可搜 ──
-    await window.getByTestId("prompt-library-button").click()
+    await openLibrary()
     await expect(window.getByTestId("prompt-library-popover")).toBeVisible({ timeout: 8_000 })
     await expect(window.getByTestId("prompt-library-search")).toBeVisible()
     await expect(window.getByText("提示收藏").first()).toBeVisible()
@@ -98,7 +106,7 @@ test("P2 E8 提示收藏 soft · 4 屏自门", async () => {
     const oldDraft = "这里是我刚写的草稿。"
     const savedPrompt = "请先列风险，再给最小改动建议。"
     await composer.fill(oldDraft)
-    await window.getByTestId("prompt-library-button").click()
+    await openLibrary()
     await expect(window.getByTestId("prompt-library-popover")).toBeVisible({ timeout: 8_000 })
     await window
       .getByTestId("prompt-library-starred")
@@ -112,7 +120,7 @@ test("P2 E8 提示收藏 soft · 4 屏自门", async () => {
     const toastText = ((await toast.first().textContent().catch(() => "")) || "")
     expect(toastText).not.toMatch(/已批准|已放行|全面提示库|Goose|技能自动批准/)
     // 再开面板点星标切换
-    await window.getByTestId("prompt-library-button").click()
+    await openLibrary()
     await expect(window.getByTestId("prompt-library-popover")).toBeVisible({ timeout: 8_000 })
     const starBtn = window.getByTestId("prompt-library-star").first()
     await starBtn.click()
@@ -123,13 +131,14 @@ test("P2 E8 提示收藏 soft · 4 屏自门", async () => {
     // ── 屏③ 与 Recipe 并陈 + 主流程 ──
     await window.keyboard.press("Escape")
     await window.waitForTimeout(200)
-    await expect(window.getByTestId("prompt-library-button")).toBeVisible()
+    await expect(more).toBeVisible()
     await window.getByTestId("composer-engine-chip").click()
     await expect(window.getByTestId("agent-picker-panel")).toBeVisible({ timeout: 10_000 })
     await window.getByTestId("composer-preset-rail").click()
     await expect(window.getByTestId("composer-preset-row")).toBeVisible({ timeout: 8_000 })
-    // 两入口并陈：flyout 开着时 Composer 旁书签仍在
-    await expect(window.getByTestId("prompt-library-button")).toBeVisible()
+    // 两类入口独立：引擎预设里没有提示收藏；底栏更多入口仍在。
+    await expect(window.getByTestId("agent-picker-panel").getByTestId("prompt-library-button")).toHaveCount(0)
+    await expect(more).toBeVisible()
     await expect(window.getByTestId("composer-input")).toBeEditable()
     await expect(window.getByTestId("composer-send")).toBeVisible()
     await window.screenshot({ path: join(SHOTS, "03-beside-recipe.png") })
@@ -138,7 +147,7 @@ test("P2 E8 提示收藏 soft · 4 屏自门", async () => {
     // ── 屏④ 零扩张 ──
     await window.keyboard.press("Escape")
     await window.waitForTimeout(200)
-    await window.getByTestId("prompt-library-button").click()
+    await openLibrary()
     await expect(window.getByTestId("prompt-library-popover")).toBeVisible({ timeout: 8_000 })
     const panelText = await window.getByTestId("prompt-library-popover").innerText()
     expect(panelText).not.toMatch(/设成每天跑|全面提示库|Goose 兼容|技能自动批准|已批准|Always-allow|Recipe|预设库/)

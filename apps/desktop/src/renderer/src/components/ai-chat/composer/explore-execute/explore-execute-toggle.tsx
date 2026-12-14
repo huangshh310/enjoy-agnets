@@ -13,7 +13,7 @@ import {
   type ComposerSurface
 } from "../composer-mode"
 
-export function ExploreExecuteToggle({ className }: { className?: string } = {}) {
+export function ExploreExecuteToggle({ className, quiet = false }: { className?: string; quiet?: boolean } = {}) {
   const t = useT()
   const mode = useChatStore((state) => state.mode)
   const runtimeId = useChatStore((state) => state.runtimeId)
@@ -27,7 +27,7 @@ export function ExploreExecuteToggle({ className }: { className?: string } = {})
 
   return (
     <div className={cx("inline-flex min-w-0 flex-wrap items-center gap-1.5", className)}>
-      <SurfaceGroup surface={surface} locked={locked} onPick={pick} />
+      <SurfaceGroup surface={surface} locked={locked} quiet={quiet} onPick={pick} />
       {locked ? (
         <span
           data-testid="composer-surface-disabled-reason"
@@ -43,10 +43,12 @@ export function ExploreExecuteToggle({ className }: { className?: string } = {})
 function SurfaceGroup({
   surface,
   locked,
+  quiet,
   onPick
 }: {
   surface: ComposerSurface
   locked: boolean
+  quiet: boolean
   onPick: (next: ComposerSurface) => void
 }) {
   const t = useT()
@@ -56,14 +58,27 @@ function SurfaceGroup({
       aria-label={t("chat.surfaceSelect")}
       aria-disabled={locked || undefined}
       data-testid="composer-surface-toggle"
+      onKeyDown={quiet && !locked ? (event) => {
+        const { key } = event
+        const next = key === "Home" ? "explore" : key === "End" ? "execute"
+          : ["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"].includes(key)
+            ? surface === "explore" ? "execute" : "explore"
+            : null
+        if (!next) return
+        event.preventDefault()
+        onPick(next)
+        event.currentTarget.querySelector<HTMLButtonElement>(`[data-testid="composer-surface-${next}"]`)?.focus()
+      } : undefined}
       className={cx(
-        "inline-flex items-center rounded-full bg-background-tertiary-default/90 p-0.5 ring-1 ring-border-button-default/80",
+        "inline-flex shrink-0 items-center p-0.5",
+        quiet ? "rounded-md bg-background-tertiary-default" : "rounded-full bg-background-tertiary-default/90 ring-1 ring-border-button-default/80",
         locked && "cursor-not-allowed opacity-50"
       )}
     >
       <SurfaceButton
         active={surface === "explore"}
         disabled={locked}
+        quiet={quiet}
         variant="explore"
         label={t("chat.surfaceExplore")}
         onClick={() => onPick("explore")}
@@ -71,6 +86,7 @@ function SurfaceGroup({
       <SurfaceButton
         active={surface === "execute"}
         disabled={locked}
+        quiet={quiet}
         variant="execute"
         label={t("chat.surfaceExecute")}
         onClick={() => onPick("execute")}
@@ -82,12 +98,14 @@ function SurfaceGroup({
 function SurfaceButton({
   active,
   disabled,
+  quiet,
   variant,
   label,
   onClick
 }: {
   active: boolean
   disabled?: boolean
+  quiet: boolean
   variant: ComposerSurface
   label: string
   onClick: () => void
@@ -99,13 +117,16 @@ function SurfaceButton({
       aria-checked={active}
       aria-disabled={disabled || undefined}
       disabled={disabled}
+      tabIndex={quiet ? active ? 0 : -1 : undefined}
       data-testid={`composer-surface-${variant}`}
       onClick={onClick}
       className={cx(
-        "h-6 rounded-full px-2.5 text-caption-2-medium transition-all duration-150 select-none",
+        "h-6 px-2.5 text-caption-2-medium transition-colors duration-150 select-none focus-visible:ring-2 focus-visible:ring-border-focus-ring",
+        quiet ? "rounded-sm" : "rounded-full",
+        quiet && active && "bg-background-primary-default text-text-primary shadow-2xs",
         disabled ? "cursor-not-allowed" : "cursor-pointer",
-        active && variant === "explore" && "bg-accent-500/15 font-medium text-accent-800 dark:text-accent-300 shadow-2xs",
-        active && variant === "execute" && "bg-cta font-medium text-cta-foreground shadow-2xs",
+        !quiet && active && variant === "explore" && "bg-accent-500/15 font-medium text-accent-800 dark:text-accent-300 shadow-2xs",
+        !quiet && active && variant === "execute" && "bg-cta font-medium text-cta-foreground shadow-2xs",
         !active && "text-text-unselected",
         !active && !disabled && "hover:text-text-primary"
       )}

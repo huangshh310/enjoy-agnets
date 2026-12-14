@@ -320,6 +320,7 @@ export const zhChat = {
   importAcpListFailed: "暂时读不到这个引擎的本机会话",
   thinkingFollowModelShort: "思考",
   thinkingFollowModelHint: "思考由所选模型决定。当前 {model}。",
+  composerMore: "更多输入选项",
   composerOverflow: "会话目标与总结",
   appsnapPick: "选取窗口",
   composerOverflowHint: "下一轮发给助手，不会写进对话气泡。",

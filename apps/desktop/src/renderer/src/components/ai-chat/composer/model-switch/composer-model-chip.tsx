@@ -26,13 +26,17 @@ export function ComposerModelChip({
   modelLabel,
   models,
   menuOpen,
-  onMenuOpenChange
+  onMenuOpenChange,
+  inlineFeedback = true,
+  onSwitched
 }: {
   modelId: string
   modelLabel: string
   models: ModelOption[]
   menuOpen?: boolean
   onMenuOpenChange?: (open: boolean) => void
+  inlineFeedback?: boolean
+  onSwitched?: () => void
 }) {
   const t = useT()
   const queryClient = useQueryClient()
@@ -63,6 +67,7 @@ export function ComposerModelChip({
         return
       }
       showModelSwitchNotice(model.label, { nextTurn: running })
+      onSwitched?.()
     } finally {
       setBusy(false)
     }
@@ -90,7 +95,7 @@ export function ComposerModelChip({
 
   return (
     <div className="relative flex shrink-0 items-center gap-1.5">
-      <ModelSwitchNotice />
+      {inlineFeedback ? <ModelSwitchNotice /> : null}
       <Popover
         open={locked ? false : open}
         onOpenChange={(next) => {
@@ -159,7 +164,7 @@ export function ComposerModelChip({
           />
         </PopoverContent>
       </Popover>
-      <ModelSwitchChipBadge />
+      {inlineFeedback ? <ModelSwitchChipBadge /> : null}
       {failReason ? (
         <span data-testid="model-switch-fail-inline" className="max-w-[10rem] truncate text-caption-2-regular text-status-yellow-text">
           {failReason}
