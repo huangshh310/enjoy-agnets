@@ -1,7 +1,10 @@
 /**
  * Chat 工作台顶栏：同一行放项目、会话导航和操作。
  */
-import { RiDashboard3Line, RiFileList3Line, RiFolder6Line, RiLayoutRight2Line } from "@remixicon/react"
+import { useLayoutEffect, useRef, useState } from "react"
+import { createPortal } from "react-dom"
+import { useRouterState } from "@tanstack/react-router"
+import { RiDashboard3Line, RiFileList3Line, RiFolder6Line, RiLayoutRight2Line, RiArrowRightSLine } from "@remixicon/react"
 import { cx } from "@/utils/cx"
 import {
   Breadcrumb,
@@ -22,6 +25,40 @@ import { useStopPhase } from "@renderer/stores/stop-settle"
 import { SessionTabStrip } from "@renderer/components/ai-chat/session-tabs/session-tab-strip"
 import { useSessionTabsStore } from "@renderer/stores/session-tabs-store"
 import { useShortWindow } from "@renderer/hooks/use-short-window"
+
+const WINDOW_BAR_QUERY = "(min-width: 960px) and (min-height: 601px)"
+
+function useWorkbenchTitlebarHost(pathname: string, eligible: boolean) {
+  const inline = useRef<HTMLDivElement>(null)
+  const [host] = useState(() => {
+    const node = document.createElement("div")
+    node.style.display = "contents"
+    return node
+  })
+
+  useLayoutEffect(() => {
+    const media = window.matchMedia(WINDOW_BAR_QUERY)
+    const update = () => {
+      const titleBar = pathname === "/" && eligible && media.matches
+        ? document.getElementById("window-workbench-title")
+        : null
+      const destination = titleBar ?? inline.current
+      if (!destination || host.parentElement === destination) return
+      // Keep the React subtree, scroll offsets, and open tab dialogs intact across
+      // a resize. Move the one portal node and restore only focus we displaced.
+      const focused = document.activeElement
+      destination.append(host)
+      if (focused instanceof HTMLElement && host.contains(focused) && document.activeElement === document.body) {
+        focused.focus({ preventScroll: true })
+      }
+    }
+    update()
+    media.addEventListener("change", update)
+    return () => media.removeEventListener("change", update)
+  }, [eligible, host, pathname])
+  useLayoutEffect(() => () => host.remove(), [host])
+  return { inline, host }
+}
 
 export function ChatStageHeader({
   workspaceName,
@@ -53,22 +90,27 @@ export function ChatStageHeader({
     workspaceId !== null && state.workspaceId === workspaceId && state.tabIds.length > 0
   )
   const shortWindow = useShortWindow()
+  const pathname = useRouterState({ select: (state) => state.location.pathname })
+  const workspaceKind = useChatStore((state) => state.workspaceKind)
+  const { inline, host } = useWorkbenchTitlebarHost(pathname, workspaceKind !== "ssh")
   // 和审批及排队坞共用矮窗档。这个档位沿用已经验证的纵向空间预算，不临时按审批状态跳高。
   const stackedTabs = hasProjectTabs && shortWindow
   const tabNamesSession = hasProjectTabs && sessionId !== null
   const stopPhase = useStopPhase(sessionId)
   const title = displaySessionTitle(sessionTitle, t("chat.newAgent"))
-  return (
+  const heading = (
     <header
       data-testid="chat-stage-header"
+      data-titlebar-interactive=""
       data-tabs-layout={stackedTabs ? "stacked" : "inline"}
       className={cx(
         "@container/header relative flex h-12 min-w-0 shrink-0 items-center gap-1.5 border-b border-separator-border/60 px-3",
-        stackedTabs && "mb-9"
+        stackedTabs && "mb-9",
+        "[#window-workbench-title_&]:h-9 [#window-workbench-title_&]:flex-1 [#window-workbench-title_&]:border-0 [#window-workbench-title_&]:px-2 [#window-workbench-title_&]:[app-region:no-drag]"
       )}
     >
       {tabNamesSession ? (
-        <div title={workspaceName} className="flex min-w-0 max-w-32 shrink-0 items-center gap-1.5 text-text-secondary">
+        <div title={workspaceName} className="flex min-w-0 max-w-32 shrink-0 items-center gap-1.5 text-text-secondary [#window-workbench-title_&]:max-w-44">
           <RiFolder6Line className="size-4 shrink-0" aria-hidden />
           <span
             data-testid="chat-breadcrumb-project"
@@ -79,6 +121,7 @@ export function ChatStageHeader({
           >
             {workspaceName}
           </span>
+          <RiArrowRightSLine aria-hidden className="hidden size-3.5 shrink-0 text-text-secondary [#window-workbench-title_&]:block" />
         </div>
       ) : (
         <>
@@ -165,5 +208,12 @@ export function ChatStageHeader({
         />
       </div>
     </header>
+  )
+
+  return (
+    <>
+      <div ref={inline} className="contents" />
+      {createPortal(heading, host)}
+    </>
   )
 }

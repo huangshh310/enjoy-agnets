@@ -9,7 +9,6 @@ import { NavHistoryButtons } from "./nav-history/nav-history-buttons"
 import { SidebarToggleButton } from "./nav-history/sidebar-toggle-button"
 import { isMacWindowChrome } from "./window-chrome"
 import { MacTrafficLights } from "./mac-traffic-lights"
-import { TitleBarToggles } from "./title-bar-toggles"
 import { WindowGlyphControls } from "./window-glyph-controls"
 
 const NO_DRAG = { WebkitAppRegion: "no-drag", pointerEvents: "auto" } as React.CSSProperties
@@ -24,18 +23,22 @@ export function WindowTitleBar({
   const mac = isMacWindowChrome()
 
   return (
-    <header
+    <div
+      data-testid="window-title-bar"
       className={cx(
-        "relative z-30 flex h-9 w-full shrink-0 select-none items-center justify-between pr-3 text-text-secondary [app-region:drag]",
+        "relative z-30 flex h-9 w-full shrink-0 select-none items-center gap-2 pr-3 text-text-secondary [app-region:drag]",
         mac ? "pl-5" : "pl-3"
       )}
       style={{ WebkitAppRegion: "drag" } as React.CSSProperties}
-      onDoubleClick={onToggleMaximize}
+      onDoubleClick={(event) => {
+        if (event.target instanceof Element && event.target.closest("[data-titlebar-interactive]")) return
+        onToggleMaximize()
+      }}
     >
       <div
-        className="flex items-center gap-3 [app-region:no-drag]"
+        data-titlebar-interactive=""
+        className="flex shrink-0 items-center gap-3 [app-region:no-drag]"
         style={NO_DRAG}
-        onDoubleClick={(event) => event.stopPropagation()}
       >
         {mac ? <MacTrafficLights isMaximized={isMaximized} onToggleMaximize={onToggleMaximize} /> : null}
         <div className="flex items-center gap-1">
@@ -44,13 +47,14 @@ export function WindowTitleBar({
         </div>
       </div>
 
-      <div className="flex-1" />
+      <div id="window-workbench-title" className="flex min-w-0 flex-1 items-center" />
+      {/* Keep a real draggable target even when the workbench actions fill the bar. */}
+      <div data-testid="window-titlebar-grab" aria-hidden="true" className="h-full w-11 shrink-0 [app-region:drag]" />
 
-      <div className="relative z-50 flex items-center gap-1 [app-region:no-drag]" style={NO_DRAG}>
+      <div data-titlebar-interactive="" className="relative z-50 flex shrink-0 items-center gap-1 [app-region:no-drag]" style={NO_DRAG}>
         <AppUpdateChip />
-        <TitleBarToggles />
         {mac ? null : <WindowGlyphControls isMaximized={isMaximized} onToggleMaximize={onToggleMaximize} />}
       </div>
-    </header>
+    </div>
   )
 }

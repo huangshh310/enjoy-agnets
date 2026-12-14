@@ -243,7 +243,7 @@ export function InspectorPane({
           }
           style={
             drawer.active
-              ? { top: drawer.top, right: drawer.right, bottom: drawer.bottom, width: drawer.width }
+              ? { top: `calc(${drawer.top}px - var(--workbench-titlebar-drawer-offset, 0px))`, right: drawer.right, bottom: drawer.bottom, width: drawer.width }
               : undefined
           }
         >
