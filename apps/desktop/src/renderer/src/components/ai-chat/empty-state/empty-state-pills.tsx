@@ -21,7 +21,7 @@ export function EmptyStatePills({ onSelectPrompt, className }: EmptyStatePillsPr
   const desktopExample = desktopEmptyStateExample(useDesktopMentionApps())
 
   return (
-    <div className={cx("flex w-full max-w-3xl flex-col px-6 py-0.5", className)}>
+    <div data-testid="empty-start-suggestions" className={cx("flex w-full max-w-3xl flex-col px-6 py-0.5", className)}>
       <p className="sr-only">{t("chat.emptySamples")}</p>
       <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5">
         {intentCards.map((item: EmptyStateIntentItem) => (

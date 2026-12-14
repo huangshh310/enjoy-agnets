@@ -614,8 +614,8 @@ export const zhChat = {
   badgeExp: "实验",
 
   emptyWorkspace: "工作区",
-  emptyAskFallback: "要做什么？",
-  emptyStartHint: "描述你想完成的事，或从下方示例开始。",
+  emptyAskFallback: "从一个想法开始",
+  emptyStartHint: "问问这个项目，或者说说你想做的改动。",
   emptyChanges: "{count} 项改动待审查",
   emptyChangesChip: "{count} 项",
   emptyReady: "工作区就绪",
