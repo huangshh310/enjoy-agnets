@@ -29,6 +29,8 @@ import type { WorkspaceRow } from "./workspace-row"
 import { dispatchAgentEvent } from "../stores/attention/dispatch-agent-event"
 import { useChatStore, type ModelOption } from "../stores/chat-store"
 import { pickForegroundSession } from "./pick-foreground-session"
+import { flushComposerDomToStore, syncComposerDom } from "./composer-dom"
+import { showEmptyHistoryChat } from "./nav-history/show-empty-chat"
 import { shouldFollowFileChanged } from "../components/ai-chat/right-pane/follow-review-file"
 import { revealRightPane } from "../components/ai-chat/right-pane/open-pane"
 import { sameReviewPath } from "../components/ai-chat/right-pane/views/review/same-review-path"
@@ -144,6 +146,13 @@ export async function loadWorkspace(workspace: WorkspaceRow) {
   // 挑前台会话期间（sessionId 还空着）渲染层不画空态问候，避免重启先闪空态（luna main-155）。
   setForegroundSessionPicking(true)
   try {
+    // 旧项目的前台会话即使仍在内存，也不能作为新项目的 keep / reuse 候选。
+    const previousWorkspaceId = useChatStore.getState().workspaceId
+    if (previousWorkspaceId && previousWorkspaceId !== workspace.id) {
+      flushComposerDomToStore()
+      showEmptyHistoryChat()
+      syncComposerDom("", true)
+    }
     store.setWorkspace(workspace)
     hydrateSessionTabsForWorkspace(workspace.id, useChatStore.getState().sessionId)
     await connectSshIfNeeded(workspace)
