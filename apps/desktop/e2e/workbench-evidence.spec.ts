@@ -374,7 +374,10 @@ test("工作台云端验收：中文项目和会话、英文深色键盘关闭�
     const emptyHeading = page.getByTestId("empty-session-heading")
     await expect(emptyHeading.getByRole("heading", { level: 1 })).toHaveText("要做什么？")
     await expect(emptyHeading.getByText("Orbit Studio", { exact: true })).toBeVisible()
-    await expect(emptyHeading.getByText("描述你想完成的事，或从下方示例开始。", { exact: true })).toBeVisible()
+    await expect(emptyHeading.locator(".empty-landing-mark")).toBeVisible()
+    const startHint = emptyHeading.locator(".empty-landing-hint")
+    await expect(startHint).toHaveText("描述你想完成的事，或从下方示例开始。")
+    await expect(startHint).toBeHidden()
     shots.push(await capture(page, wide, "project-picker"))
     // 对照上游主场景：关闭 Inspector 时对话仍连到同一条缝，输入区确实拿回空间。
     const composer = page.getByTestId("composer-input")
