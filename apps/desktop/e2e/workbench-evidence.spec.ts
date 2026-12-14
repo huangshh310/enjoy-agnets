@@ -231,6 +231,56 @@ async function exerciseSidebarOverlay(page: Page, takeScreenshot: () => Promise<
   }
 }
 
+async function exerciseSessionTabOverflow(page: Page) {
+  const strip = page.getByTestId("session-tab-strip")
+  const chooser = page.getByTestId("session-tab-overflow")
+  const active = strip.locator('[data-testid="session-tab"][data-active="true"]')
+  const previousId = await active.getAttribute("data-session-id")
+  if (!previousId) throw new Error("Missing foreground tab")
+  const previous = strip.locator(`[data-session-id="${previousId}"]`).getByRole("tab")
+  const composer = page.getByTestId("composer-input")
+  const readIds = () => strip.getByTestId("session-tab").evaluateAll((tabs) => tabs.map((tab) => tab.dataset.sessionId))
+  const ids = await readIds()
+  const draft = "Overflow selection must preserve this draft"
+  await composer.fill(draft)
+  await expect(chooser).toBeInViewport({ ratio: 1 })
+  const originalWidth = (await strip.boundingBox())?.width
+  for (const width of [710, 820]) {
+    await page.setViewportSize({ width, height: narrow.height })
+    await page.setViewportSize({ width: narrow.width, height: narrow.height })
+    await expect(chooser).toBeInViewport({ ratio: 1 })
+    await expect.poll(async () => (await strip.boundingBox())?.width).toBe(originalWidth)
+  }
+
+  await chooser.focus()
+  await page.keyboard.press("Enter")
+  const menu = page.getByRole("menu")
+  await expect(menu).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(chooser).toBeFocused()
+
+  await page.keyboard.press("Enter")
+  const hidden = menu.locator("[data-hidden-session-id]").first()
+  await expect(hidden).toBeFocused()
+  const id = await hidden.getAttribute("data-hidden-session-id")
+  if (!id || id === previousId) throw new Error("Expected a different clipped tab")
+  const chosen = strip.locator(`[data-session-id="${id}"]`)
+  expect(await chosen.evaluate((el) => {
+    const rect = el.getBoundingClientRect()
+    const viewport = el.parentElement!.getBoundingClientRect()
+    return rect.left < viewport.left - 1 || rect.right > viewport.right + 1
+  })).toBe(true)
+  await page.keyboard.press("Enter")
+  await expect(chosen).toHaveAttribute("data-active", "true")
+  await expect(chosen.getByRole("tab")).toBeFocused()
+  await expect(chosen).toBeInViewport({ ratio: 0.98 })
+  expect(await readIds()).toEqual(ids)
+  await previous.click()
+  await expect(active).toHaveAttribute("data-session-id", previousId)
+  await expect(composer).toHaveValue(draft)
+  await composer.clear()
+}
+
 async function exerciseInspectorReopen(page: Page, fixture: Fixture) {
   const host = page.getByTestId("inspector-host")
   const shell = page.getByTestId("right-pane-shell")
@@ -381,6 +431,13 @@ test("工作台云端验收：中文项目和会话、英文深色键盘关闭�
     await expect(emptyHeading.getByText("Orbit Studio", { exact: true })).toBeHidden()
     await expect(emptyHeading.getByText("Describe what you want to accomplish, or pick an example below.", { exact: true })).toBeHidden()
     await expect(page.getByTestId("composer-input")).toHaveCSS("min-height", "72px")
+    await exerciseSessionTabOverflow(page)
+    const moreTabs = page.getByTestId("session-tab-overflow")
+    await moreTabs.focus()
+    await page.keyboard.press("Enter")
+    await expect(page.getByRole("menu").locator("[data-hidden-session-id]").first()).toBeFocused()
+    shots.push(await capture(page, narrow, "chat-tabs-overflow"))
+    await page.keyboard.press("Escape")
     shots.push(await capture(page, narrow, "chat-tabs"))
     await exerciseSidebarOverlay(page, async () => {
       shots.push(await capture(page, narrow, "sidebar-overlay"))

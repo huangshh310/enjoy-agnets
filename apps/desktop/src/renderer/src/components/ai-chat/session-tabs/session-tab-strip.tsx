@@ -15,6 +15,7 @@ import {
 } from "@renderer/hooks/session-tabs/session-tabs-actions"
 import { ConfirmDialog } from "@renderer/components/app-pages/confirm-dialog"
 import { cx } from "@/utils/cx"
+import { revealSessionChip, SessionTabOverflow } from "./session-tab-overflow"
 
 export function SessionTabStrip({ stacked }: { stacked: boolean }) {
   const t = useT()
@@ -77,12 +78,7 @@ function SessionRail({ tabIds, stacked }: { tabIds: string[]; stacked: boolean }
     const node = rail.current
     const selected = node?.querySelector<HTMLElement>('[data-active="true"]')
     if (!node || !selected) return
-    const reveal = () => {
-      const viewport = node.getBoundingClientRect()
-      const tab = selected.getBoundingClientRect()
-      if (tab.left < viewport.left) node.scrollLeft += tab.left - viewport.left
-      else if (tab.right > viewport.right) node.scrollLeft += tab.right - viewport.right
-    }
+    const reveal = () => revealSessionChip(node, selected)
     reveal()
     const observer = new ResizeObserver(reveal)
     observer.observe(node)
@@ -90,40 +86,48 @@ function SessionRail({ tabIds, stacked }: { tabIds: string[]; stacked: boolean }
     return () => observer.disconnect()
   }, [active, tabIds, preview, stacked])
 
+  const entries = (preview ? [...tabIds, preview] : tabIds).map((id) => ({
+    id,
+    label: displaySessionTitle(
+      id === active ? title : repositories.find((r) => r.kind === "session" && r.id === id)?.name,
+      t("chat.newAgent")
+    ),
+    preview: preview === id
+  }))
   return (
     <div
-      ref={rail}
-      data-testid="session-tab-strip"
-      role="tablist"
-      aria-label={t("chat.sessionTabs.label")}
-      onKeyDown={navigateTabs}
-      onPointerDownCapture={(event) => {
-        // 点击已经由键盘聚焦的按钮时，Chromium 仍可能匹配 :focus-visible。
-        event.currentTarget.dataset.sessionPointer = "true"
-      }}
-      onBlurCapture={(event) => {
-        delete event.currentTarget.dataset.sessionPointer
-      }}
       className={cx(
-        "flex h-9 min-w-0 items-center gap-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none]",
+        "flex h-9 min-w-0 items-center",
         stacked ? "absolute inset-x-0 top-12 border-b border-separator-border/60 px-2" : "flex-1"
       )}
     >
-      {(preview ? [...tabIds, preview] : tabIds).map((id) => {
-        const name = id === active
-          ? title
-          : repositories.find((r) => r.kind === "session" && r.id === id)?.name
-        return (
+      <div
+        ref={rail}
+        data-testid="session-tab-strip"
+        role="tablist"
+        aria-label={t("chat.sessionTabs.label")}
+        onKeyDown={navigateTabs}
+        onPointerDownCapture={(event) => {
+          // 点击已经由键盘聚焦的按钮时，Chromium 仍可能匹配 :focus-visible。
+          event.currentTarget.dataset.sessionPointer = "true"
+        }}
+        onBlurCapture={(event) => {
+          delete event.currentTarget.dataset.sessionPointer
+        }}
+        className="flex h-9 min-w-0 flex-1 items-center gap-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none]"
+      >
+        {entries.map(({ id, label, preview: temporary }) => (
           <SessionTabChip
             key={id}
             sessionId={id}
-            label={displaySessionTitle(name, t("chat.newAgent"))}
+            label={label}
             active={active === id}
             stacked={stacked}
-            preview={preview === id}
+            preview={temporary}
           />
-        )
-      })}
+        ))}
+      </div>
+      {entries.length > 1 ? <SessionTabOverflow rail={rail} entries={entries} /> : null}
     </div>
   )
 }
