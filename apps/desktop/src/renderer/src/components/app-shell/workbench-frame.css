@@ -230,22 +230,57 @@
   }
 }
 
-/* 新会话把问候放在输入框上方可用空间的中间，输入框仍贴底。
-   静态点阵渐隐到四周和标题背后，保持文字对比且完全透传鼠标。 */
+/* 无项目保留独立的打开文件夹引导。 */
 @media (min-width: 900px) and (min-height: 601px) and (forced-colors: none) {
-  [data-skin="classic"] :is(
-    [data-testid="no-project-empty"]:not([data-empty-canvas-drag]),
-    [data-empty-landing]:not(:has([data-testid="queued-followups-docked"])) [data-testid="empty-start-upper"]
-  )::before {
+  [data-skin="classic"] [data-testid="no-project-empty"]:not([data-empty-canvas-drag])::before {
     position: absolute;
     z-index: -1;
     inset: 0;
     content: "";
     pointer-events: none;
-    background-image: radial-gradient(circle at center, color-mix(in srgb, var(--color-text-primary) 15%, transparent) 0.85px, transparent 1px);
-    background-position: center;
-    background-size: 15px 15px;
+    background: radial-gradient(circle at center, color-mix(in srgb, var(--color-text-primary) 15%, transparent) 0.85px, transparent 1px) center / 15px 15px;
     mask-image: radial-gradient(ellipse closest-side at center, transparent 0% 39%, #000 68%, transparent 100%);
+  }
+}
+
+/* Welcome artwork is CSS-only and stationary. It ends before the editor,
+   never participates in sizing or hit tests, and never paints over runtime UI. */
+@media (min-width: 700px) and (min-height: 450px) and (forced-colors: none) {
+  [data-skin="classic"] [data-empty-landing]:not(:has([data-testid="queued-followups-docked"])) {
+    --landing-sky: rgb(112 163 255 / 32%);
+    --landing-violet: rgb(173 146 252 / 27%);
+    --landing-warm: rgb(255 197 159 / 24%);
+    --landing-contour: rgb(101 109 185 / 17%);
+
+    [data-testid="empty-start-upper"]::before,
+    [data-testid="empty-start-upper"]::after {
+      position: absolute;
+      z-index: -1;
+      inset: 0;
+      content: "";
+      pointer-events: none;
+    }
+
+    [data-testid="empty-start-upper"]::before {
+      background-image:
+        radial-gradient(ellipse at 12% 9%, var(--landing-sky), transparent 57%),
+        radial-gradient(ellipse at 59% 6%, var(--landing-violet), transparent 63%),
+        radial-gradient(ellipse at 100% 11%, var(--landing-warm), transparent 54%);
+      mask-image: linear-gradient(#000 18%, rgb(0 0 0 / 70%) 59%, transparent 96%);
+    }
+
+    [data-testid="empty-start-upper"]::after {
+      background-image: repeating-radial-gradient(ellipse 60% 88% at 50% -46%, transparent 0 22px, var(--landing-contour) 23px, transparent 24px 28px);
+      mask-image: radial-gradient(ellipse 68% 47% at 50% 16%, transparent 25%, #000 65%, transparent 100%);
+    }
+  }
+
+  .dark[data-skin="classic"] [data-empty-landing],
+  .dark [data-skin="classic"] [data-empty-landing] {
+    --landing-sky: rgb(66 112 218 / 31%);
+    --landing-violet: rgb(128 89 218 / 29%);
+    --landing-warm: rgb(179 98 93 / 19%);
+    --landing-contour: rgb(168 175 238 / 19%);
   }
 }
 
@@ -256,17 +291,50 @@
     }
 
     .empty-landing-mark {
-      display: block;
+      display: grid;
+      background: color-mix(in srgb, var(--color-background-primary-default) 79%, transparent);
+      border: 1px solid var(--color-separator-border);
+      box-shadow: 0 6px 24px rgb(64 54 116 / 9%);
     }
 
     [data-testid="empty-session-heading"] h1 {
-      font-size: var(--text-title-1-medium);
-      line-height: var(--text-title-1-medium--line-height);
+      font-size: clamp(27px, 3.15vw, 38px);
+      font-weight: 650;
+      line-height: 1.18;
+      letter-spacing: -0.035em;
+    }
+
+    .empty-landing-project {
+      display: none;
     }
 
     .empty-landing-hint {
-      display: none;
+      max-width: 32ch;
+      margin-top: 0.65rem;
+      font-size: 0.875rem;
+      line-height: 1.45;
+      text-wrap: balance;
     }
+
+    [data-testid="empty-start-suggestions"] {
+      padding-inline: 1.5rem;
+
+      > div {
+        gap: 0.375rem;
+      }
+
+      button {
+        padding-inline: 0.625rem;
+        border: 1px solid var(--color-separator-border);
+      }
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  [data-testid="empty-start-suggestions"] button:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
   }
 }
 

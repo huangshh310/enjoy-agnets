@@ -28,13 +28,15 @@ export function EmptyStateHeader({
 
   return (
     <div data-testid="empty-session-heading" className={cx("my-auto min-w-0 max-w-full text-center select-none", className)}>
-      <AppMark size={36} className="empty-landing-mark mx-auto mb-3 hidden" />
+      <span className="empty-landing-mark mx-auto mb-3 hidden size-14 place-items-center rounded-xl" aria-hidden>
+        <AppMark size={40} />
+      </span>
       <h1 className="line-clamp-2 text-title-3-medium text-text-primary [overflow-wrap:anywhere]" title={title}>
         {title}
       </h1>
       {!tabsEmpty && place ? (
         <p
-          className="mx-auto mt-2 hidden max-w-full items-center justify-center gap-1.5 text-caption-1-medium text-text-secondary [@media(min-height:601px)]:flex"
+          className="empty-landing-project mx-auto mt-2 hidden max-w-full items-center justify-center gap-1.5 text-caption-1-medium text-text-secondary [@media(min-height:601px)]:flex"
           title={place}
         >
           <RiFolderLine className="size-3.5 shrink-0" aria-hidden />

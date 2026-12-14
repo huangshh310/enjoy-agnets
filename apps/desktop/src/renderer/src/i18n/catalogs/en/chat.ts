@@ -616,8 +616,8 @@ export const enChat = {
   badgeExp: "Exp",
 
   emptyWorkspace: "Workspace",
-  emptyAskFallback: "What should we work on?",
-  emptyStartHint: "Describe what you want to accomplish, or pick an example below.",
+  emptyAskFallback: "Start with an idea",
+  emptyStartHint: "Ask about this project or describe a change you’d like to make.",
   emptyChanges: "{count} changes to review",
   emptyChangesChip: "{count}",
   emptyReady: "Workspace ready",

@@ -21,8 +21,8 @@ function walkProd(dir: string): string[] {
 }
 
 test("空态词表保留问候 / 已检测 / 未安装 / 示例任务，禁止改成已连接", () => {
-  assert.equal(zhChat.emptyStartHint, "描述你想完成的事，或从下方示例开始。")
-  assert.equal(zhChat.emptyAskFallback, "要做什么？")
+  assert.equal(zhChat.emptyStartHint, "问问这个项目，或者说说你想做的改动。")
+  assert.equal(zhChat.emptyAskFallback, "从一个想法开始")
   assert.equal(zhChat.emptyDetected, "已检测")
   assert.equal(zhChat.emptyReadyCount, "已就绪 {count} 个")
   assert.equal(zhChat.emptyMissing, "未安装")
