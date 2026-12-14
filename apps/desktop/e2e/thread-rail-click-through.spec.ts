@@ -151,8 +151,11 @@ test("刻度本身仍可用：真实鼠标悬停出预览卡，点击滚到对�
     const firstTitle = "会话位置甲"
     const secondTitle = "会话位置乙"
     await window.evaluate(async ([initial, second, firstName, secondName]) => {
-      await globalThis.ide.session.rename({ sessionId: initial, title: firstName })
-      await globalThis.ide.session.rename({ sessionId: second, title: secondName })
+      for (const [id, title] of [[initial, firstName], [second, secondName]] as const) {
+        await globalThis.ide.session.rename({ sessionId: id, title })
+        // 只改标题的空会话切走即删。给两边目标，让真实切换保留夹具且不预填待测草稿。
+        await globalThis.ide.session.patch({ id, goal: "保留会话阅读位置" })
+      }
     }, [initialId, otherId, firstTitle, secondTitle] as const)
     await window.reload()
     const firstTab = savedTabs.locator(`[data-session-id="${initialId}"]`)
@@ -163,10 +166,14 @@ test("刻度本身仍可用：真实鼠标悬停出预览卡，点击滚到对�
     // 此处只固定夹具的前置状态；真实点击切换、读锚点和另一会话的草稿断言不变。
     await expect(firstRow).toContainText(firstTitle)
     await expect(secondRow).toContainText(secondTitle)
-    await firstRow.locator(":scope > button").first().click()
+    await firstRow.locator(":scope > button").first().click({
+      modifiers: [process.platform === "darwin" ? "Meta" : "Control"]
+    })
     await expect(firstTab).toHaveAttribute("data-active", "true")
     await expect(firstTab.getByRole("tab", { name: firstTitle, exact: true })).toBeVisible()
-    await secondRow.locator(":scope > button").first().click({ modifiers: [process.platform === "darwin" ? "Meta" : "Control"] })
+    const openSecond = secondRow.locator(":scope > button").first()
+    await expect(openSecond).toContainText(secondTitle)
+    await openSecond.click({ modifiers: [process.platform === "darwin" ? "Meta" : "Control"] })
     await expect(secondTab).toHaveAttribute("data-active", "true")
     await composer.fill("另一个会话的未发送草稿")
     await firstTab.getByRole("tab", { name: firstTitle, exact: true }).click()
