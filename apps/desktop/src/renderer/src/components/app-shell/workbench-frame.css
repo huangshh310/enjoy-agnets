@@ -269,3 +269,8 @@
     }
   }
 }
+
+/* A window-level chat header already sits above the drawer's split bounds. */
+[data-testid="window-frame"]:has(#window-workbench-title [data-testid="chat-stage-header"]) {
+  --workbench-titlebar-drawer-offset: 48px;
+}

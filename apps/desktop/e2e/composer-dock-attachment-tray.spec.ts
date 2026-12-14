@@ -18,6 +18,7 @@ import {
   mainEntry,
   stubPath
 } from "./approval-restart-helpers"
+import { forceTheme } from "./base-p0-1-launch"
 
 const SIZES = [
   { width: 1024, height: 654 },
@@ -361,11 +362,11 @@ function intersects(a: Box, b: Box): boolean {
 async function setTheme(window: Page, theme: "light" | "dark"): Promise<void> {
   const dark = await window.evaluate(() => document.documentElement.classList.contains("dark"))
   if (dark === (theme === "dark")) return
-  await window.getByRole("button", { name: theme === "dark" ? "深色" : "浅色" }).click()
+  // Exercise the same live theme state without leaving the pending review and draft.
+  await forceTheme(window, theme)
   await expect
     .poll(() => window.evaluate(() => document.documentElement.classList.contains("dark")))
     .toBe(theme === "dark")
-  await window.waitForTimeout(1_000)
 }
 
 async function snap(window: Page, name: string): Promise<void> {
