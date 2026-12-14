@@ -11,6 +11,7 @@ import {
   useSessionTabsStore
 } from "@renderer/stores/session-tabs-store"
 import { selectPersistedSession } from "../session-lifecycle"
+import { noteExternalNavigation } from "../nav-history/nav-history-gate"
 import { showEmptyHistoryChat } from "../nav-history/show-empty-chat"
 import {
   SESSION_TAB_OVERFLOW_MESSAGE,
@@ -101,6 +102,8 @@ async function finishCloseSessionTab(
   useSessionTabsStore.setState({ pendingCloseId: null })
   if (activeId !== sessionId) return
   if (nextActive == null) {
+    noteExternalNavigation()
+    cancelThreadTabJump()
     showEmptyHistoryChat()
     return
   }

@@ -34,7 +34,7 @@ import { settleFailedSessionHydrate } from "./session-hydrate-failure"
 import { clearComposerAssets, listComposerAssets, setComposerAssets } from "./composer-assets"
 import { listQuotedContexts, setQuotedContexts } from "./quoted-context"
 import { workspaceRowFromNode } from "./workspace-row"
-import { noteExternalNavigation } from "@renderer/hooks/nav-history/nav-history-gate"
+import { beginForegroundNavigation, noteExternalNavigation } from "@renderer/hooks/nav-history/nav-history-gate"
 import { discardCreatedSession } from "./discard-created-session"
 import { refreshAllWorkspaces } from "./refresh-workspaces"
 import { isReusableEmptySession } from "./reuse-empty-session"
@@ -115,8 +115,8 @@ export function saveCurrentSessionDraft() {
 }
 
 export async function loadSession(sessionId: string, title: string, stale?: () => boolean) {
-  if (!stale) noteExternalNavigation()
-  if (stale?.()) return
+  stale ??= beginForegroundNavigation()
+  if (stale()) return
   const store = useChatStore.getState()
   const { sameSession } = messagesAfterSessionSwitch({
     currentSessionId: store.sessionId,
@@ -126,6 +126,7 @@ export async function loadSession(sessionId: string, title: string, stale?: () =
   const generation = bumpSessionHydrateGeneration()
   const parkedRunning = useAttentionStore.getState().parks[sessionId]?.running === true
   const mainSays = await sessionOwnActiveRunning(sessionId)
+  if (stale()) return
   const mainRunning = mainSays === true
   const parkIsStale = staleParkedRun(sessionId, mainSays)
   const sessionRunning = mainRunning || (parkedRunning && !parkIsStale)
@@ -135,10 +136,11 @@ export async function loadSession(sessionId: string, title: string, stale?: () =
   try {
     rows = (await getIde().session.messages({ sessionId })) as MessageRow[]
   } catch (error) {
+    if (stale()) return
     // leo #157（经 host / leo 同意在 #157 改）：回灌失败别停在加载占位等 8 秒兜底，立刻退回空态；原样抛出。
     throw settleFailedSessionHydrate(error, { sessionId, generation, stale })
   }
-  if (stale?.()) return
+  if (stale()) return
   applySessionHydrate({
     dbRows: rows,
     sameSession,
@@ -148,11 +150,13 @@ export async function loadSession(sessionId: string, title: string, stale?: () =
     mainRunning
   })
   await applyHydratedLivePending(sessionId)
+  if (stale() || useChatStore.getState().sessionId !== sessionId) return
   // jojo P1：库里有失败 run → 红卡 + 重试；活泵在跑不盖。
   await restoreSessionErrorFromDb(sessionId, {
     running: sessionRunning,
     messages: useChatStore.getState().messages
   })
+  if (stale() || useChatStore.getState().sessionId !== sessionId) return
   useAttentionStore.getState().clearCompleteIfErrored(sessionId)
   reportSessionFocus(sessionId)
   queueComposerFocus()
@@ -274,15 +278,15 @@ export async function selectPersistedSession(
   workspaceId?: string,
   stale?: () => boolean
 ): Promise<boolean> {
-  if (!stale) noteExternalNavigation()
-  if (stale?.()) return false
+  stale ??= beginForegroundNavigation()
+  if (stale()) return false
   const store = useChatStore.getState()
   const node = store.repositories.find((item) => item.id === sessionId)
   if (!node || node.kind !== "session") return false
   const switched = await switchSessionWorkspace(store, node, workspaceId, stale)
-  if (!switched || stale?.()) return false
+  if (!switched || stale()) return false
   await loadSession(node.id, node.name, stale)
-  return !stale?.()
+  return !stale()
 }
 
 async function switchSessionWorkspace(
