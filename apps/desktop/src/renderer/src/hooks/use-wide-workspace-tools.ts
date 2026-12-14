@@ -1,31 +1,32 @@
-import { useCallback, useLayoutEffect, useRef, useSyncExternalStore } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
 import { useThemeSkin } from "./use-theme-skin"
 
 const WIDE_TOOLS_QUERY = "(min-width: 900px) and (min-height: 601px)"
 const viewport = () => typeof window !== "undefined" && typeof window.matchMedia === "function"
   ? window.matchMedia(WIDE_TOOLS_QUERY)
   : null
-const isWide = () => viewport()?.matches ?? false
-const serverIsWide = () => false
 
-/** 断点换位会卸载弹层，只在旧选择器确实持有焦点时交还到新入口。 */
+/** 先记焦点再提交断点：其他 resize 订阅触发重渲染时不能提前卸载弹层。 */
 export function useWideWorkspaceTools(canMove: boolean): boolean {
   const classic = useThemeSkin() === "classic"
+  const [wide, setWide] = useState(() => viewport()?.matches ?? false)
   const pending = useRef<{ kind: "branch" | "project"; wide: boolean; previous: Element } | null>(null)
-  const subscribe = useCallback((listener: () => void) => {
+  useLayoutEffect(() => {
     const media = viewport()
+    if (!media) return
     const onChange = (event: MediaQueryListEvent) => {
       const previous = document.activeElement
       const kind = previous?.closest("[data-workspace-picker]")?.getAttribute("data-workspace-picker")
       pending.current = previous && (kind === "branch" || kind === "project")
         ? { kind, wide: event.matches, previous }
         : null
-      listener()
+      setWide(event.matches)
     }
-    media?.addEventListener?.("change", onChange)
-    return () => media?.removeEventListener?.("change", onChange)
+    media.addEventListener?.("change", onChange)
+    setWide(media.matches)
+    return () => media.removeEventListener?.("change", onChange)
   }, [])
-  const wide = useSyncExternalStore(subscribe, isWide, serverIsWide)
+
   const above = classic && canMove && wide
   useLayoutEffect(() => {
     const restore = pending.current

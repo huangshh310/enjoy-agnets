@@ -28,7 +28,7 @@ import { connectSshIfNeeded, disconnectPreviousSsh } from "./ssh-session-switch"
 import type { WorkspaceRow } from "./workspace-row"
 import { dispatchAgentEvent } from "../stores/attention/dispatch-agent-event"
 import { useChatStore, type ModelOption } from "../stores/chat-store"
-import { pickForegroundSession } from "./pick-foreground-session"
+import { createWorkspaceLoader } from "./load-workspace-navigation"
 import { flushComposerDomToStore, syncComposerDom } from "./composer-dom"
 import { showEmptyHistoryChat } from "./nav-history/show-empty-chat"
 import { shouldFollowFileChanged } from "../components/ai-chat/right-pane/follow-review-file"
@@ -129,54 +129,44 @@ export function useAgentSession() {
   }
 }
 
-export async function loadWorkspace(workspace: WorkspaceRow) {
-  rememberOpenedWorkspace(workspace)
-  if (hasIde()) {
+const refreshWorkspaceCatalog = async () => {
+  await refreshAllWorkspaces()
+  await queryClient.invalidateQueries({ queryKey: ["workspaces"] })
+}
+
+export const loadWorkspace = createWorkspaceLoader({
+  remember: async (workspace, stale) => {
+    rememberOpenedWorkspace(workspace)
+    if (!hasIde()) return true
     const outcome = await rememberWorkspaceOnLoad({
       remember: () => getIde().workspace.remember({ workspaceId: workspace.id }),
-      onUnknown: async () => {
-        await refreshAllWorkspaces()
-        await queryClient.invalidateQueries({ queryKey: ["workspaces"] })
-      }
+      onUnknown: async () => { if (!stale()) await refreshWorkspaceCatalog() }
     })
-    if (outcome === "abort") return
-  }
-  const store = useChatStore.getState()
-  await disconnectPreviousSsh(store.workspaceId, store.workspaceKind, workspace.id)
-  // 挑前台会话期间（sessionId 还空着）渲染层不画空态问候，避免重启先闪空态（luna main-155）。
-  setForegroundSessionPicking(true)
-  try {
-    // 旧项目的前台会话即使仍在内存，也不能作为新项目的 keep / reuse 候选。
-    const previousWorkspaceId = useChatStore.getState().workspaceId
-    if (previousWorkspaceId && previousWorkspaceId !== workspace.id) {
+    return outcome !== "abort"
+  },
+  disconnect: async (workspace) => {
+    const { workspaceId, workspaceKind } = useChatStore.getState()
+    await disconnectPreviousSsh(workspaceId, workspaceKind, workspace.id)
+  },
+  reopen: (workspace) => {
+    const store = useChatStore.getState()
+    // 旧项目即使仍在内存，也不能用作新项目的前台会话；先把旧稿保存并清掉 DOM。
+    if (store.workspaceId && store.workspaceId !== workspace.id) {
       flushComposerDomToStore()
       showEmptyHistoryChat()
       syncComposerDom("", true)
     }
     store.setWorkspace(workspace)
-    hydrateSessionTabsForWorkspace(workspace.id, useChatStore.getState().sessionId)
-    await connectSshIfNeeded(workspace)
-    await refreshAllWorkspaces()
-    await queryClient.invalidateQueries({ queryKey: ["workspaces"] })
-    const sessions = (await getIde().session.list({ workspaceId: workspace.id })) as Array<{
-      id: string
-      title: string
-    }>
-    const currentId = useChatStore.getState().sessionId
-    const picked = pickForegroundSession(sessions, currentId)
-    if (picked === "keep") return
-    if (picked === "create") {
-      setForegroundSessionPicking(false)
-      await createAndOpenSession(workspace.id, "新对话")
-      return
-    }
-    // 回灌失败时立刻退回空态由 loadSession 自己处理（所有入口共用）。
-    await loadSession(picked.id, picked.title)
-    hydrateSessionTabsForWorkspace(workspace.id, picked.id)
-  } finally {
-    setForegroundSessionPicking(false)
-  }
-}
+  },
+  connect: connectSshIfNeeded,
+  refresh: refreshWorkspaceCatalog,
+  list: async (workspaceId) => (await getIde().session.list({ workspaceId })) as Array<{ id: string; title: string }>,
+  activeSession: () => useChatStore.getState().sessionId,
+  setPicking: setForegroundSessionPicking,
+  create: createAndOpenSession,
+  open: loadSession,
+  hydrateTabs: hydrateSessionTabsForWorkspace
+})
 
 export { abortComposerRun }
 export { attachComposerFile, sendComposerMessage, submitComposer } from "./send-composer"

@@ -18,10 +18,11 @@ export async function disconnectPreviousSsh(
   }
 }
 
-export async function connectSshIfNeeded(workspace: WorkspaceRow) {
+export async function connectSshIfNeeded(workspace: WorkspaceRow, stale?: () => boolean) {
   if (!hasIde() || workspace.kind !== "ssh") return
   try {
     const live = (await getIde().workspace.connect({ workspaceId: workspace.id })) as WorkspaceRow
+    if (stale?.() || useChatStore.getState().workspaceId !== workspace.id) return
     useChatStore.getState().setWorkspace({ ...workspace, ...live, kind: "ssh" })
   } catch {
     // 连接失败留下工作区，顶条可重试
