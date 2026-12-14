@@ -5,15 +5,16 @@ import { useChatStore } from "@renderer/stores/chat-store"
 import { AgentLimitsCard } from "./agent-limits/agent-limits-card"
 import { CompactSessionButton } from "./right-pane/views/context/compact-session"
 import { useContextInspectorData } from "./right-pane/views/context/use-context-inspector-data"
-import { StatusBranchPicker } from "./status-bar/status-branch-picker"
-import { StatusProjectPicker } from "./status-bar/status-project-picker"
+import { WorkspaceStatusPickers } from "./status-bar/workspace-status-pickers"
 import { useT } from "@renderer/i18n"
 
 
 export function AiChatStatusBar({
-  workspaceRootLabel
+  workspaceRootLabel,
+  showWorkspacePickers = true
 }: {
   workspaceRootLabel: string
+  showWorkspacePickers?: boolean
 }) {
   const t = useT()
   const sessionId = useChatStore((state) => state.sessionId)
@@ -29,8 +30,7 @@ export function AiChatStatusBar({
       data-toast-clearance=""
       className="flex min-w-0 flex-nowrap items-center gap-3 overflow-hidden px-8 pb-4 text-caption-1-medium text-text-secondary max-[1000px]:gap-1.5 max-[1000px]:px-6 [@media(max-height:640px)]:pb-1"
     >
-      <StatusBranchPicker />
-      <StatusProjectPicker workspaceRootLabel={workspaceRootLabel} />
+      {showWorkspacePickers ? <WorkspaceStatusPickers workspaceRootLabel={workspaceRootLabel} /> : null}
       <div className="ml-auto inline-flex min-w-0 shrink items-center gap-2 whitespace-nowrap [&>*]:shrink-0 [&>*:last-child]:shrink">
         <CompactSessionButton sessionId={sessionId} messageCount={messageCount} />
         <Popover>
