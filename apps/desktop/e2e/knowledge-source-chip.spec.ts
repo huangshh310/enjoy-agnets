@@ -8,24 +8,10 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { expect, test } from "@playwright/test"
 import type { ElectronApplication, Locator, Page } from "playwright"
-import { hideOverlays, launchEnjoy, SHOTS, snap } from "./base-p0-1-launch"
+import { forceTheme, hideOverlays, launchEnjoy, SHOTS, snap } from "./base-p0-1-launch"
 import { sendComposer } from "./send-composer"
 
-const THEME_KEY = "boardui:theme"
-const THEME_EVENT = "boardui:theme-change"
 const FOOTER = "点文件可以在右侧打开；找不到的文件会就地展开片段。"
-
-async function forceTheme(window: Page, theme: "light" | "dark"): Promise<void> {
-  await window.evaluate(
-    ({ next, key, eventName }) => {
-      document.documentElement.classList.toggle("dark", next === "dark")
-      document.documentElement.dataset.theme = next
-      window.localStorage.setItem(key, next)
-      window.dispatchEvent(new CustomEvent(eventName, { detail: next }))
-    },
-    { next: theme, key: THEME_KEY, eventName: THEME_EVENT }
-  )
-}
 
 async function snapSheet(sheet: Locator, name: string): Promise<void> {
   await snapWithRetry(() => sheet.screenshot({ path: join(SHOTS, `${name}.png`) }))
@@ -108,31 +94,26 @@ test("一次点开抽屉，知识库行打开文件或展开片段，只亮一�
     const selected = window.locator('[data-testid="turn-source-row"][data-selected="true"]')
     await expect(selected).toHaveCount(1)
     await expect(selected).toHaveAttribute("data-path", "untracked.txt")
-    const theme = window.getByRole("button", { name: "深色" })
-    await expect(theme).toBeVisible()
-    const themeBox = await theme.boundingBox()
-    const sheetBox = await sheet.boundingBox()
-    expect(themeBox && sheetBox && themeBox.y + themeBox.height <= sheetBox.y + 1).toBeTruthy()
-    const themeHit = await window.evaluate(({ x, y }) => {
-      const el = document.elementFromPoint(x, y)
-      return el?.closest("button")?.getAttribute("aria-label") ?? el?.tagName ?? ""
-    }, { x: themeBox!.x + themeBox!.width / 2, y: themeBox!.y + themeBox!.height / 2 })
-    expect(themeHit).toBe("深色")
-    await theme.click()
+    // The top bar no longer contains preferences. Check that the sheet leaves
+    // its actual navigation unobstructed, then verify live theme repaint in place.
+    const chrome = window.getByTestId("window-title-bar")
+    const sidebar = chrome.getByRole("button").first()
+    await expect(sidebar).toBeVisible()
+    const [chromeBox, sheetBox] = await Promise.all([chrome.boundingBox(), sheet.boundingBox()])
+    expect(chromeBox && sheetBox && chromeBox.y + chromeBox.height <= sheetBox.y + 1).toBeTruthy()
+    expect(await sidebar.evaluate((button) => {
+      const r = button.getBoundingClientRect()
+      return button.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+    })).toBe(true)
+    await forceTheme(window, "dark")
     await expect(window.locator("html")).toHaveClass(/dark/)
     await expect(sheet).toBeVisible()
-    await expect(window.getByRole("button", { name: "浅色" })).toBeVisible()
-    await expect
-      .poll(
-        async () =>
-          window.evaluate(() => document.documentElement.classList.contains("theme-transitioning")),
-        { timeout: 4_000 }
-      )
-      .toBe(false)
-    await snapWindow(window, "knowledge-source-theme-click")
-    await window.getByRole("button", { name: "浅色" }).click()
+    await expect(selected).toHaveAttribute("data-path", "untracked.txt")
+    await snapWindow(window, "knowledge-source-theme")
+    await forceTheme(window, "light")
     await expect(window.locator("html")).not.toHaveClass(/dark/)
     await expect(sheet).toBeVisible()
+    await expect(selected).toHaveAttribute("data-path", "untracked.txt")
     await snapWindow(window, "knowledge-source-chip")
     await snapSheet(sheet, "knowledge-source-drawer-sheet")
 
