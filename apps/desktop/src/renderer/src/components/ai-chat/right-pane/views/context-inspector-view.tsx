@@ -56,7 +56,7 @@ function DashboardBody({
   onSelectSource: (source: CitedSource) => void
 }) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-0.5">
+    <div data-context-inspector-dashboard="" className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-0.5">
       <InspectorTokenSpectrum stats={data.tokenStats} compaction={data.compaction} modelLabel={data.modelLabel} />
       <InspectorCompactionCard sessionId={data.sessionId} messageCount={data.messages.length} />
       <InspectorTurnWatermark perf={data.turnPerf} />

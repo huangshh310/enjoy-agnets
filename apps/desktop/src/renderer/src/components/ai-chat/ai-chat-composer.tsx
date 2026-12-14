@@ -229,7 +229,7 @@ export function AiChatComposer({
           )}
         >
           {isDragging ? (
-            <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-3xl [[data-skin=classic]_[data-empty-stage]_&]:rounded-2xl border-2 border-dashed border-accent-500 bg-background-primary-default/90 backdrop-blur-xs animate-in fade-in-50 zoom-in-95 duration-200">
+            <div data-composer-drop-overlay="" className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-3xl [[data-skin=classic]_[data-empty-stage]_&]:rounded-2xl border-2 border-dashed border-accent-500 bg-background-primary-default/90 backdrop-blur-xs animate-in fade-in-50 zoom-in-95 duration-200">
               <p className="text-body-medium font-medium text-accent-500">{t("chat.dropAttach")}</p>
             </div>
           ) : null}
