@@ -146,23 +146,30 @@ test("刻度本身仍可用：真实鼠标悬停出预览卡，点击滚到对�
     if (!initialId) throw new Error("Expected a foreground tab")
     const rows = window.locator('[data-session-surface="tree"][data-session-id]')
     await expect(rows).toHaveCount(2)
-    const other = rows.and(window.locator(`:not([data-session-id="${initialId}"])`))
-    const otherId = await other.getAttribute("data-session-id")
+    const otherId = await rows.and(window.locator(`:not([data-session-id="${initialId}"])`)).getAttribute("data-session-id")
     if (!otherId) throw new Error("Expected a second seeded chat")
-    await rows.evaluateAll(async (nodes) => {
-      for (const [i, node] of nodes.entries()) {
-        const id = (node as HTMLElement).dataset.sessionId
-        if (!id) throw new Error("Missing session ID")
-        await globalThis.ide.session.rename({ sessionId: id, title: "会话位置 " + i })
-      }
-    })
+    const firstTitle = "会话位置甲"
+    const secondTitle = "会话位置乙"
+    await window.evaluate(async ([initial, second, firstName, secondName]) => {
+      await globalThis.ide.session.rename({ sessionId: initial, title: firstName })
+      await globalThis.ide.session.rename({ sessionId: second, title: secondName })
+    }, [initialId, otherId, firstTitle, secondTitle] as const)
     await window.reload()
     const firstTab = savedTabs.locator(`[data-session-id="${initialId}"]`)
     const secondTab = savedTabs.locator(`[data-session-id="${otherId}"]`)
-    await other.locator(":scope > button").first().click({ modifiers: [process.platform === "darwin" ? "Meta" : "Control"] })
+    const firstRow = rows.and(window.locator(`[data-session-id="${initialId}"]`))
+    const secondRow = rows.and(window.locator(`[data-session-id="${otherId}"]`))
+    // 等启动把实际两个会话的名称装入侧栏，而不是点仍在回灌的空名字占位。
+    // 此处只固定夹具的前置状态；真实点击切换、读锚点和另一会话的草稿断言不变。
+    await expect(firstRow).toContainText(firstTitle)
+    await expect(secondRow).toContainText(secondTitle)
+    await firstRow.locator(":scope > button").first().click()
+    await expect(firstTab).toHaveAttribute("data-active", "true")
+    await expect(firstTab.getByRole("tab", { name: firstTitle, exact: true })).toBeVisible()
+    await secondRow.locator(":scope > button").first().click({ modifiers: [process.platform === "darwin" ? "Meta" : "Control"] })
     await expect(secondTab).toHaveAttribute("data-active", "true")
     await composer.fill("另一个会话的未发送草稿")
-    await firstTab.getByRole("tab").click()
+    await firstTab.getByRole("tab", { name: firstTitle, exact: true }).click()
     await expect(firstTab).toHaveAttribute("data-active", "true")
     const filler = "，这一句故意写长一点好把会话撑出一屏".repeat(12)
     const prompts = ["刻度一号 alpha", "刻度二号 beta", "刻度三号 gamma", "刻度四号 delta", "刻度五号 epsilon"]
