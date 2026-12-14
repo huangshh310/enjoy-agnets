@@ -463,7 +463,7 @@ for (const lang of ["zh", "en"] as const) {
       await expect(window.locator("body")).toContainText("stub-ok", { timeout: 20_000 })
       await expect(window.getByTestId("composer-send")).toHaveAttribute("aria-label", /^(Send|发送)$/, { timeout: 20_000 })
       const H = 720
-      const seq: Array<{ w: number; step: string; inner: number }> = []
+      const seq: Array<{ w: number; step: string; inner: number; simple: boolean }> = []
       const widths = [] as number[]
       for (let w = 733; w <= 1440; w += 8) widths.push(w)
       if (widths[widths.length - 1] !== 1440) widths.push(1440)
@@ -477,19 +477,25 @@ for (const lang of ["zh", "en"] as const) {
             const r = b.getBoundingClientRect()
             return r.top + r.height / 2
           })
-          return { spread: Math.max(...cs) - Math.min(...cs), h: row.getBoundingClientRect().height, inner: (row as HTMLElement).clientWidth }
+          return { spread: Math.max(...cs) - Math.min(...cs), h: row.getBoundingClientRect().height, inner: (row as HTMLElement).clientWidth, simple: row.hasAttribute("data-composer-simple") }
         })
         expect(one.spread, `${lang} w=${w} N1 spread`).toBeLessThanOrEqual(8)
         expect(one.h, `${lang} w=${w} row height`).toBeLessThanOrEqual(46)
-        seq.push({ w, step, inner: one.inner })
+        seq.push({ w, step, inner: one.inner, simple: one.simple })
       }
       const idx = (s: string) => STEPS.indexOf(s as (typeof STEPS)[number])
       for (const s of seq) expect(idx(s.step), `${lang} w=${s.w} step ${s.step} known`).toBeGreaterThanOrEqual(0)
       const up = seq.slice(0, widths.length)
       // 单调按容器（rowInner）判，不按窗宽：窗宽跨过布局断点（≈768 起侧栏出现）时 row 会突然变窄，降级是对的（arch §2.3：rowInner 与级别无关、natural 随级别不增 → 级别随 rowInner 单调）。
+      expect(up[0]!.simple).toBe(false)
+      expect(up.at(-1)!.simple).toBe(true)
+      const modeFlips = seq.slice(1).filter((s, i) => s.simple !== seq[i]!.simple)
+      expect(modeFlips.map((s) => s.simple)).toEqual([true, false])
       for (let i = 1; i < seq.length; i += 1) {
         const a = seq[i - 1]!
         const b = seq[i]!
+        // 此处换的是整套表单工具布局；每套自己的密度仍独立要求单调。
+        if (a.simple !== b.simple) continue
         const msg = `${lang} ${a.w}→${b.w} (row ${a.inner}→${b.inner}, ${a.step}→${b.step})`
         if (b.inner > a.inner) expect(idx(b.step), `widening ${msg}`).toBeLessThanOrEqual(idx(a.step))
         else if (b.inner < a.inner) expect(idx(b.step), `narrowing ${msg}`).toBeGreaterThanOrEqual(idx(a.step))
@@ -504,10 +510,16 @@ for (const lang of ["zh", "en"] as const) {
       // 只测底栏自己的阈值：窗宽步进 8 时 row 也该只变约 8。row 一步跳了几百 px 的点是窗口布局断点（≈768 侧栏出现 / 收起），
       // 那里 ±4 本来就跨两种容器宽，级别跟着容器走是对的（上面的单调判据已按 rowInner 覆盖），回滞 8 吸收不了也不该吸收。
       const LAYOUT_JUMP = 16
-      const switchPts = seq.filter((s, i, a) => i > 0 && a[i - 1]!.step !== s.step).map((s) => ({ w: s.w, jump: Math.abs(s.inner - seq[seq.indexOf(s) - 1]!.inner) }))
-      const layoutBreaks = switchPts.filter((p) => p.jump > LAYOUT_JUMP)
+      const switchPts = seq.flatMap((s, i) => {
+        const previous = seq[i - 1]
+        if (!previous || previous.step === s.step) return []
+        return [{ w: s.w, jump: Math.abs(s.inner - previous.inner), modeChanged: s.simple !== previous.simple }]
+      })
+      const layoutBreaks = switchPts.filter((p) => p.jump > LAYOUT_JUMP || p.modeChanged)
       console.log(`[composer-733-oneline] layout-breaks ${lang} ${JSON.stringify(layoutBreaks)}`)
-      const switches = switchPts.filter((p) => p.jump <= LAYOUT_JUMP).map((p) => p.w)
+      const switches = switchPts.filter((p) =>
+        p.jump <= LAYOUT_JUMP && !p.modeChanged && (p.w - 4 >= 900 || p.w + 4 < 900)
+      ).map((p) => p.w)
       expect(switches.length, `${lang}: at least one footer threshold between 733 and 1440`).toBeGreaterThan(0)
       for (const w of new Set(switches)) {
         await resize(window, w, H)
@@ -548,9 +560,16 @@ for (const lang of ["zh", "en"] as const) {
       await window.getByTestId("composer-input").waitFor({ timeout: 30_000 })
       for (const [w, h, target] of [[1440, 920, "stub-e2e-b"], [733, 480, "stub-e2e"]] as const) {
         await resize(window, w, h)
+        const advanced = window.getByTestId("composer-overflow-footer-items")
+        if (w === 1440) {
+          await expect(window.getByTestId("composer-footer-row")).toHaveAttribute("data-composer-simple", "true")
+          await window.getByTestId("composer-overflow").click()
+          await expect(advanced.getByTestId("composer-model-chip")).toBeVisible()
+        }
         await window.getByTestId("composer-model-chip").click()
         await window.getByTestId(`model-switch-item-${target}`).first().click({ timeout: 5_000 })
         const toast = window.getByTestId("model-switch-toast")
+        if (w === 1440) await expect(advanced).toHaveCount(0)
         await expect(toast).toBeVisible({ timeout: 5_000 })
         // 选完模型菜单要先收起（退出动画结束、节点卸载），否则量到的是菜单盖在浮签上。
         await expect(window.locator('[data-testid^="model-switch-item-"]'), `${lang} ${w}: model menu closed`).toHaveCount(0, { timeout: 3_000 })
@@ -655,7 +674,14 @@ for (const lang of ["zh", "en"] as const) {
       // L0 菜单原文（对比 L3b 时去掉小节后的文本）
       await overflow.click()
       await expect(menuContent(window)).toBeVisible()
-      const menuText0 = (await menuContent(window).innerText()).trim()
+      const menuText0 = await menuContent(window).evaluate((el) => {
+        const clone = el.cloneNode(true) as HTMLElement
+        clone.querySelector('[data-testid="composer-overflow-footer-items"]')?.remove()
+        document.body.appendChild(clone)
+        const text = clone.innerText.trim()
+        clone.remove()
+        return text
+      })
       await window.keyboard.press("Escape")
       await expect(menuContent(window)).toHaveCount(0)
       // 黄色判据（chip 侧）

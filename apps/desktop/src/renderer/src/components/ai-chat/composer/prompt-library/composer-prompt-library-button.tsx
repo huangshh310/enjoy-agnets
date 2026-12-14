@@ -14,7 +14,7 @@ import { insertPromptLibraryText } from "./insert-prompt-library.ts"
 import { usePromptLibrary } from "./use-prompt-library.ts"
 import type { PromptLibraryRow } from "./prompt-library-types.ts"
 
-export function ComposerPromptLibraryButton() {
+export function ComposerPromptLibraryButton({ onInserted }: { onInserted?: () => void } = {}) {
   const t = useT()
   const [open, setOpen] = useState(false)
   const titleId = useId()
@@ -32,6 +32,7 @@ export function ComposerPromptLibraryButton() {
       // 旁注已在面板底；toast 仍用「已插入」诚实口径，不说已发送
     }
     setOpen(false)
+    onInserted?.()
   }
 
   const handleToggleStar = async (row: PromptLibraryRow) => {

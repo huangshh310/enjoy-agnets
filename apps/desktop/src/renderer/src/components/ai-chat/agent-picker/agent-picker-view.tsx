@@ -12,11 +12,11 @@ import { ComposerModelFlyout } from "./composer-model-flyout"
 import type { AgentPickerModel } from "./use-agent-picker"
 import { FOOTER_GE1_HIDDEN } from "../composer/footer-density"
 
-export function AgentPickerView(model: AgentPickerModel) {
+export function AgentPickerView({ quiet = false, ...model }: AgentPickerModel & { quiet?: boolean }) {
   return (
     <div className="shrink-0">
       <Popover open={model.open} onOpenChange={(next) => onPickerOpen(next, model)}>
-        <AgentPickerChip model={model} />
+        <AgentPickerChip model={model} quiet={quiet} />
         <AgentPickerPanel model={model} />
       </Popover>
     </div>
@@ -31,25 +31,29 @@ function onPickerOpen(next: boolean, model: AgentPickerModel) {
   model.setOpen(next)
 }
 
-function AgentPickerChip({ model }: { model: AgentPickerModel }) {
+function AgentPickerChip({ model, quiet }: { model: AgentPickerModel; quiet: boolean }) {
   return (
     <PopoverTrigger asChild>
       <button
         type="button"
         data-testid="composer-engine-chip"
-        aria-label={model.pickerLocked ? model.chip.title : model.t("chat.selectAgent")}
+        aria-label={model.pickerLocked || quiet ? model.chip.title : model.t("chat.selectAgent")}
         title={model.chipTitle}
         className={cx(
           "group inline-flex h-6 max-w-[16rem] shrink-0 items-center gap-1 overflow-hidden whitespace-nowrap rounded-full border px-2 text-caption-2-medium outline-none transition-all duration-150 active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-border-focus-ring",
           model.pickerLocked
             ? "border-accent-500 bg-background-secondary-default text-accent-500"
-            : "border-border-button-default bg-accent-500/10 text-text-primary ring-1 ring-accent-500/20 hover:bg-accent-500/15"
+            : quiet
+              ? "rounded-md border-transparent bg-transparent text-text-secondary hover:bg-background-secondary-hover hover:text-text-primary"
+              : "border-border-button-default bg-accent-500/10 text-text-primary ring-1 ring-accent-500/20 hover:bg-accent-500/15"
         )}
       >
         <span className="flex size-3.5 shrink-0 items-center justify-center">
           <AgentBrandIcon id={model.chipIconId} size={14} />
         </span>
-        <ChipLabel model={model} />
+        {quiet ? (
+          <span className={cx("max-w-36 truncate", FOOTER_GE1_HIDDEN)}>{model.chip.model || model.chip.engine}</span>
+        ) : <ChipLabel model={model} />}
         {model.pickerLocked ? null : (
           <RiArrowDownSLine className="size-3 shrink-0 text-text-tertiary transition-transform duration-200 group-data-[state=open]:rotate-180" />
         )}

@@ -36,6 +36,8 @@ import { clipboardModifiers, isPasteInlineShortcut, planComposerPaste } from "@r
 import type { ComposerProps } from "./composer/composer.types"
 import { EngineHandoffDock } from "./agent-picker/handoff/engine-handoff-dock"
 import { useT } from "@renderer/i18n"
+import { canHostInterceptExplore } from "@enjoy-agents/ipc-contract/runtime-capabilities"
+import { useSimpleComposerChrome } from "./composer/use-simple-composer-chrome"
 
 
 export function AiChatComposer({
@@ -68,6 +70,10 @@ export function AiChatComposer({
   /* needs_review / 审批等待 = live work（luna §1.1）；approval.required 通常 running=true，显式 OR 防漏 */
   const pendingApproval = useChatStore((state) => state.pendingApproval)
   const liveAgentWork = Boolean(running || pendingApproval)
+  const workspaceKind = useChatStore((state) => state.workspaceKind)
+  const runtimeId = useChatStore((state) => state.runtimeId)
+  const spaciousClassic = useSimpleComposerChrome()
+  const simpleChrome = spaciousClassic && workspaceKind !== "ssh" && !liveAgentWork && canHostInterceptExplore(runtimeId)
   const capabilities = models.find((model) => model.id === modelId)?.capabilities ?? []
   const canRealtime = capabilities.includes("realtime")
   const sessionId = useChatStore((state) => state.sessionId)
@@ -247,7 +253,7 @@ export function AiChatComposer({
             }}
           />
 
-          <ComposerTopChrome />
+          {simpleChrome ? null : <ComposerTopChrome />}
           <ComposerContextChips />
           <ComposerHostModeChip />
           <ComposerQuoteChips />
@@ -274,6 +280,7 @@ export function AiChatComposer({
           <ExploreCapabilityRail />
 
           <ComposerFooter
+            simpleChrome={simpleChrome}
             compactVerticalSlack={trayBudget.reclaimSlack}
             composer={composer}
             hasDraft={hasDraft}
