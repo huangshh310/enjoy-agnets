@@ -221,6 +221,7 @@ function ChatThreadBody(props: {
       <AttentionNeedsBar />
       <div
         data-empty-stage={props.empty || undefined}
+        data-thread-reading-frame={!props.empty && !props.historyPending && !pendingApproval ? "" : undefined}
         className={
           props.empty
             ? // 空会话：问候 + 红卡在上段自己滚，Composer 永远整块露出（luna #150 733×480：还稿后第二行被压到底下）。

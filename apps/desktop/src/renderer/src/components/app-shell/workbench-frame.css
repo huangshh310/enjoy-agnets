@@ -107,9 +107,9 @@
 
 /* 正文以阅读列为中心；刻度仍留在视口边缘，不进入滚动内容。 */
 @media (min-width: 900px) and (min-height: 601px) {
-  [data-skin="classic"] [data-shell-canvas][data-chat-module]:not(:has([data-remote-status-strip])) [data-chat-surface="thread"] {
+  [data-skin="classic"] [data-shell-canvas][data-chat-module]:not(:has([data-remote-status-strip])) [data-chat-surface="thread"] [data-thread-reading-frame] {
     [data-thread-reading-column],
-    &:has([data-thread-reading-column]):not(:has([data-testid="permission-dock"])) [data-chat-composer-cluster] {
+    [data-chat-composer-cluster] {
       width: 100%;
       /* 典型桌面沿用 46rem；大舞台逐步让宽，保留底栏完整按钮及其响应式预算。 */
       max-width: max(46rem, calc(100% - 5rem));
