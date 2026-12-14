@@ -20,7 +20,7 @@
     "test": "node --experimental-strip-types --import ./src/main/services/test-hooks/register.mjs --test \"src/**/*.test.ts\"",
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
     "test:e2e": "playwright test -c e2e/playwright.config.ts",
-    "postinstall": "electron-builder install-app-deps",
+    "postinstall": "node scripts/install-app-deps.cjs",
     "build:unpack": "npm run build && electron-builder --dir",
     "build:win": "npm run build && electron-builder --win",
     "build:mac": "npm run build && electron-builder --mac"
