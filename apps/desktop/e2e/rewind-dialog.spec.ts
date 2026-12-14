@@ -167,6 +167,26 @@ async function shots(page: Page, name: string) {
 async function expectFooter(page: Page, dialog: Locator, tag: string, labels: readonly string[], variants: string[]) {
   const footer = dialog.locator('[data-slot="dialog-footer"] button')
   for (const size of [{ width: 1440, height: 900 }, { width: 733, height: 480 }]) {
+    const domState = async () => page.evaluate(() => {
+      const modal = document.querySelector('[data-testid="rewind-dialog"]')
+      const active = document.activeElement
+      return {
+        viewport: [innerWidth, innerHeight],
+        modal: modal ? {
+          state: modal.getAttribute("data-state"),
+          kind: modal.getAttribute("data-state-kind"),
+          role: modal.getAttribute("role"),
+          hiddenAncestor: Boolean(modal.closest('[aria-hidden="true"], [inert], [hidden]')),
+          display: getComputedStyle(modal).display,
+          visibility: getComputedStyle(modal).visibility,
+          buttons: modal.querySelectorAll('[data-slot="dialog-footer"] button').length
+        } : null,
+        active: active?.getAttribute("data-testid") ?? active?.tagName,
+        chat: Boolean(document.querySelector('[data-testid="chat-conversation"]')),
+        turnActions: document.querySelectorAll('[data-testid="message-more"]').length
+      }
+    })
+    const before = await domState()
     await page.setViewportSize(size)
     await page.waitForTimeout(250)
     const info = await footer.evaluateAll((els) =>
@@ -177,6 +197,15 @@ async function expectFooter(page: Page, dialog: Locator, tag: string, labels: re
         })
         .sort((a, b) => a.x - b.x)
     )
+    if (info.length !== labels.length) {
+      const diagnostic = JSON.stringify({ before, after: await domState() })
+      console.log(`REWIND_RESIZE ${tag} ${size.width} ${diagnostic}`)
+      await test.info().attach(`rewind-${tag}-${size.width}`, {
+        body: diagnostic,
+        contentType: "application/json"
+      })
+      await page.screenshot({ path: test.info().outputPath(`rewind-${tag}-${size.width}.png`) })
+    }
     expect.soft(info.map((b) => b.text), `${tag} ${size.width} button labels left→right`).toEqual([...labels])
     expect.soft(info.map((b) => b.variant), `${tag} ${size.width} button variants`).toEqual(variants)
     for (const b of info) {
