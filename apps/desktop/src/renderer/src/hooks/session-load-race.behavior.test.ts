@@ -148,3 +148,59 @@ for (const [label, reply] of [
     assert.equal(s.runId, "run_s")
   })
 }
+
+test("连续点击已保存的会话标签：B 的 IPC 晚回不能盖掉 C 的会话、消息、草稿或焦点", async () => {
+  freshRenderer()
+  const { selectSessionTab } = await import("./session-tabs/session-tabs-actions.ts")
+  const { useSessionTabsStore } = await import("../stores/session-tabs-store.ts")
+  const ids = ["tab-a", "tab-b", "tab-c"]
+  useChatStore.setState({
+    workspaceId: "w-tab-race",
+    sessionId: ids[0],
+    composer: "A 的草稿",
+    repositories: ids.map((id) => ({ id, name: id, kind: "session", updatedAt: 1, workspaceId: "w-tab-race" }))
+  })
+  useSessionTabsStore.setState({ workspaceId: "w-tab-race", tabIds: ids })
+  useChatStore.getState().saveSessionDraft("tab-c", { text: "C 的草稿", assets: [], quotedContexts: [] })
+  let markBReceived!: () => void
+  const bReceived = new Promise<void>((resolve) => { markBReceived = resolve })
+  let settleB!: (result: { running: boolean }) => void
+  const bActive = new Promise<{ running: boolean }>((resolve) => { settleB = resolve })
+  over[".agent.sessionActive"] = ({ sessionId }) => {
+    if (sessionId !== "tab-b") return { running: false }
+    markBReceived()
+    return bActive
+  }
+  const messageReads: string[] = []
+  over[".session.messages"] = ({ sessionId }) => {
+    messageReads.push(sessionId)
+    return [{ id: `msg-${sessionId}`, role: "user", content: sessionId, createdAt: 1 }]
+  }
+  over[".inbox.listPendingApprovals"] = () => ({ items: [], restoreSettled: true })
+
+  const { registerComposerFocus } = await import("./composer-focus.ts")
+  const focused: (string | null)[] = []
+  const unregister = registerComposerFocus(() => { focused.push(useChatStore.getState().sessionId) })
+  const b = selectSessionTab("tab-b")
+  try {
+    await bReceived
+    try {
+      await selectSessionTab("tab-c")
+      assert.equal(useChatStore.getState().sessionId, "tab-c")
+      assert.equal(useChatStore.getState().composer, "C 的草稿")
+    } finally {
+      settleB({ running: false })
+      await b
+    }
+    assert.deepEqual(focused, ["tab-c"])
+  } finally {
+    unregister()
+  }
+  assert.deepEqual(messageReads, ["tab-c"])
+  assert.equal(useChatStore.getState().sessionId, "tab-c")
+  assert.equal(useChatStore.getState().composer, "C 的草稿")
+  assert.equal(tail()?.id, "msg-tab-c")
+  await selectSessionTab("tab-a")
+  assert.equal(useChatStore.getState().sessionId, "tab-a")
+  assert.equal(useChatStore.getState().composer, "A 的草稿")
+})

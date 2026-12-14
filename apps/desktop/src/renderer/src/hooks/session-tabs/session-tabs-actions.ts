@@ -2,6 +2,7 @@
  * 会话多标签动作：开 / 切 / 关 / 新对话 / 归档摘除。
  * 前台切换一律走 selectPersistedSession / showEmptyHistoryChat，草稿与审批契约不变。
  */
+import { beginThreadTabJump, cancelThreadTabJump } from "@renderer/lib/thread-virtua-scroll"
 import { readPersistedDraft } from "@renderer/lib/session-draft-storage"
 import { useChatStore } from "@renderer/stores/chat-store"
 import {
@@ -10,6 +11,7 @@ import {
   useSessionTabsStore
 } from "@renderer/stores/session-tabs-store"
 import { selectPersistedSession } from "../session-lifecycle"
+import { noteExternalNavigation } from "../nav-history/nav-history-gate"
 import { showEmptyHistoryChat } from "../nav-history/show-empty-chat"
 import {
   SESSION_TAB_OVERFLOW_MESSAGE,
@@ -33,13 +35,20 @@ export async function openSessionInTab(sessionId: string): Promise<boolean> {
 }
 
 export async function selectSessionTab(sessionId: string): Promise<void> {
-  await selectPersistedSession(sessionId)
+  const jump = beginThreadTabJump(useChatStore.getState().sessionId, sessionId)
+  try {
+    if (!await selectPersistedSession(sessionId)) cancelThreadTabJump(jump)
+  } catch (error) {
+    cancelThreadTabJump(jump)
+    throw error
+  }
 }
 
 export async function selectSessionFromSidebarClick(
   sessionId: string,
   opts?: { openInTab?: boolean }
 ): Promise<void> {
+  cancelThreadTabJump()
   if (opts?.openInTab) {
     await openSessionInTab(sessionId)
     return
@@ -93,6 +102,8 @@ async function finishCloseSessionTab(
   useSessionTabsStore.setState({ pendingCloseId: null })
   if (activeId !== sessionId) return
   if (nextActive == null) {
+    noteExternalNavigation()
+    cancelThreadTabJump()
     showEmptyHistoryChat()
     return
   }

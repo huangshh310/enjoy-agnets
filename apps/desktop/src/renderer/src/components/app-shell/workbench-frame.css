@@ -104,3 +104,26 @@
     }
   }
 }
+
+/* 正文以阅读列为中心；刻度仍留在视口边缘，不进入滚动内容。 */
+@media (min-width: 900px) and (min-height: 601px) {
+  [data-skin="classic"] [data-shell-canvas][data-chat-module]:not(:has([data-remote-status-strip])) [data-chat-surface="thread"] [data-thread-reading-frame] {
+    [data-thread-reading-column],
+    [data-chat-composer-cluster] {
+      width: 100%;
+      /* 典型桌面沿用 46rem；大舞台逐步让宽，保留底栏完整按钮及其响应式预算。 */
+      max-width: max(46rem, calc(100% - 5rem));
+      margin-inline: auto;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-skin="classic"] [data-inspector-tab-body]:not([hidden]) {
+    animation: enjoy-inspector-tab-entry 140ms ease-out;
+  }
+}
+
+@keyframes enjoy-inspector-tab-entry {
+  from { opacity: 0; }
+}

@@ -19,7 +19,7 @@ export function ChatComposerCluster(props: {
   dock?: boolean
 }) {
   return (
-    <div className={cx("flex shrink-0 flex-col", props.className)} data-toast-clearance="">
+    <div className={cx("flex shrink-0 flex-col", props.className)} data-toast-clearance="" data-chat-composer-cluster="">
       {props.dock === false ? null : <PermissionDock />}
       {/* 有消息时（dock=false）簇不加左右内边距、Composer 自己带 px-6：提示跟着让出来，和输入框里的字对齐。 */}
       <ComposerPreparingHint composerFramed={props.dock === false} />

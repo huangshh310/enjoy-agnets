@@ -31,7 +31,7 @@ import { SubagentPill } from "./thread/subagent-pill/subagent-pill"
 import { useTurnHasLedger } from "./run-ledger/use-turn-has-ledger"
 import { displayThinkingLabel } from "./thread/thinking-label"
 import { lastUserMessageId, shouldScrollOnSend, takeSkipSendScroll, type SendScrollMark } from "./thread/scroll-on-send"
-import { registerThreadVirtuaScroller } from "@renderer/lib/thread-virtua-scroll"
+import { registerThreadVirtuaScroller, takeThreadTabPosition, type ThreadReadingPosition } from "@renderer/lib/thread-virtua-scroll"
 import { useT } from "@renderer/i18n"
 
 export function AiChatThread({
@@ -58,16 +58,28 @@ export function AiChatThread({
   const notice = useChatStore((state) => state.notice)
   const anchorId = noticeAnchorId(visible, notice)
   const sendTick = useSendScrollTick(sessionId, lastUserMessageId(visible))
+  const motionSurface = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const element = motionSurface.current
+    if (!element || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    // 进场只淡入，消息列表、编辑器和点击区域不移动或重挂。
+    const animation = element.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: 140,
+      easing: "ease-out"
+    })
+    return () => animation.cancel()
+  }, [sessionId])
 
   return (
-    <div data-thread-root="" data-thread-virtua="true" className="relative flex min-h-6 min-w-0 flex-1 flex-col animate-in fade-in-50 duration-300">
+    <div ref={motionSurface} data-thread-root="" data-thread-virtua="true" className="relative flex min-h-6 min-w-0 flex-1 flex-col">
       <ThreadFindBar open={findOpen} messages={visible} />
       <TranscriptSelectionAction />
       <Conversation className="min-h-0 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden [&>div]:[scrollbar-width:none] [&>div::-webkit-scrollbar]:hidden">
         {/* 矮窗收紧上下留白：滚到底时末尾的中断小卡整张露出、× 不被页头一侧裁掉（luna #146 P1）。
             turn 间距改由 virtua item padding 等价 gap-8 / 窄高 gap-2，Content 自身不再 gap。 */}
-        <ConversationContent className="gap-0 px-8 py-6 pr-16 [@media(max-height:640px)]:py-1">
+        <ConversationContent data-thread-reading-column="" className="gap-0 px-8 py-6 pr-16 [@media(max-height:640px)]:py-1">
           <ThreadTurnVirtualList
+            sessionId={sessionId}
             visible={visible}
             handoffCut={handoffCut}
             anchorId={anchorId}
@@ -129,15 +141,17 @@ function useSendScrollTick(sessionId: string | null, lastUserId: string | null):
  * PermissionDock / QueuedFollowups / banner / #thread-turn-end 保持虚拟区外。
  */
 function ThreadTurnVirtualList({
+  sessionId,
   visible,
   handoffCut,
   anchorId
 }: {
+  sessionId: string | null
   visible: ThreadMessage[]
   handoffCut: number | undefined
   anchorId: string | null
 }) {
-  const { scrollRef, stopScroll } = useStickToBottomContext()
+  const { scrollRef, scrollToBottom, stopScroll } = useStickToBottomContext()
   const virtuaRef = useRef<VirtualizerHandle>(null)
   const idToIndex = useMemo(() => {
     const map = new Map<string, number>()
@@ -158,6 +172,8 @@ function ThreadTurnVirtualList({
 
   useLayoutEffect(() => {
     registerThreadVirtuaScroller({
+      sessionId,
+      readPosition: () => readThreadPosition(scrollRef.current),
       scrollToMessageId(messageId) {
         const index = idToIndex.get(messageId)
         if (index == null || !virtuaRef.current) return false
@@ -169,7 +185,23 @@ function ThreadTurnVirtualList({
       }
     })
     return () => registerThreadVirtuaScroller(null)
-  }, [idToIndex, stopScroll])
+  }, [idToIndex, scrollRef, sessionId, stopScroll])
+
+  useLayoutEffect(() => {
+    const list = virtuaRef.current
+    if (!list || !idToIndex.size) return
+    const position = takeThreadTabPosition(sessionId)
+    if (!position) return
+    if (position.kind === "message") {
+      const index = idToIndex.get(position.id)
+      if (index != null) {
+        stopScroll()
+        list.scrollToIndex(index, { align: "start", offset: -position.inset })
+        return
+      }
+    }
+    void scrollToBottom({ animation: "instant", ignoreEscapes: true })
+  }, [idToIndex, scrollToBottom, sessionId, stopScroll])
 
   if (visible.length === 0) return null
 
@@ -198,6 +230,20 @@ function ThreadTurnVirtualList({
       )}
     </Virtualizer>
   )
+}
+
+function readThreadPosition(viewport: HTMLElement | null): ThreadReadingPosition | null {
+  if (!viewport?.clientHeight) return null
+  if (viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop <= 24) return { kind: "bottom" }
+  const bounds = viewport.getBoundingClientRect()
+  for (const row of viewport.querySelectorAll<HTMLElement>("[data-thread-virtua-item]")) {
+    const rect = row.getBoundingClientRect()
+    const id = row.dataset.threadVirtuaItem
+    if (id && rect.bottom > bounds.top + 1 && rect.top < bounds.bottom) {
+      return { kind: "message", id, inset: rect.top - bounds.top }
+    }
+  }
+  return null
 }
 
 function ThreadTurnBlock(props: {

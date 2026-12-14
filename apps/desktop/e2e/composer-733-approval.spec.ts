@@ -198,20 +198,45 @@ type KnownBase = { reason: string }
 
 /**
  * 逐帧录「已绘制」态：rAF 里 post 一个 MessageChannel 任务，任务在本帧 rendering steps（rAF → 布局 → RO → 绘制）之后跑，
- * 读到的就是本帧真正画出来的 DOM（rAF 回调本身在 RO 之前，读到的是 RO 提交前的态，会把同帧已修正的判定误记成晚一帧）。
+ * 但 resize 可能在任务运行前改变 CSS viewport。用浅层 viewport 探针确认当前宽高已经经过 RO；
+ * 若 task 先读到了新视口、而 RO 还只见过旧视口，那不是新尺寸完成渲染的帧。单独记录，首个通过 RO 的新视口步骤仍按原门槛验。
  * 每帧记：审批三钮 5 点命中；send / stop / 排队芯片 / 排队坞按钮 5 点命中 + bottom ≤430（733×480）+ ≤ 状态栏 top−13；
  * 对话列内任何按钮中心是否被托盘接走（covered）；late = footer 已越过裁切线（gap < −0.5）但 data-tray-approval-clip 还没 on（判定晚帧，C3）。
  */
 async function startFrames(page: Page) {
-  await page.evaluate(() => {
-    const state = { stop: false, frames: [] as unknown[] }
+  await page.evaluate(async () => {
+    const probe = document.createElement("div")
+    probe.style.cssText = "position:fixed;left:0;top:0;width:100vw;height:100vh;visibility:hidden;pointer-events:none;contain:strict"
+    probe.setAttribute("aria-hidden", "true")
+    document.documentElement.append(probe)
+    let layoutSize = { w: 0, h: 0 }
+    let firstLayout: () => void = () => {}
+    const ready = new Promise<void>((resolve) => { firstLayout = resolve })
+    const observer = new ResizeObserver(([entry]) => {
+      if (!entry) return
+      layoutSize = { w: entry.contentRect.width, h: entry.contentRect.height }
+      firstLayout()
+    })
+    observer.observe(probe)
+    const state = {
+      stop: false,
+      frames: [] as unknown[],
+      unrendered: [] as Array<{ t: number; w: number; h: number; layoutWidth: number; layoutHeight: number }>,
+      dispose() { state.stop = true; observer.disconnect(); probe.remove() }
+    }
     ;(globalThis as any).__apclipFrames = state
+    await ready
     const five = (el: Element) => {
       const r = el.getBoundingClientRect()
       const pts = [[r.left + 5, r.top + 5], [r.right - 5, r.top + 5], [r.left + 5, r.bottom - 5], [r.right - 5, r.bottom - 5], [r.left + r.width / 2, r.top + r.height / 2]]
       return pts.every(([x, y]) => { const hit = document.elementFromPoint(x!, y!); return !!hit && (hit === el || el.contains(hit)) })
     }
     const tick = (t: number) => {
+      if (state.stop) return
+      if (layoutSize.w !== innerWidth || layoutSize.h !== innerHeight) {
+        state.unrendered.push({ t, w: innerWidth, h: innerHeight, layoutWidth: layoutSize.w, layoutHeight: layoutSize.h })
+        return
+      }
       const tray = document.querySelector('[data-testid="composer-attachment-tray"]')
       const misses: string[] = []
       for (const id of ["approval-session", "approval-deny", "approval-allow"]) {
@@ -314,8 +339,9 @@ async function startFrames(page: Page) {
       ch.port2.postMessage(0)
     }
     const loop = (t: number) => {
+      if (state.stop) return
       afterPaint(t)
-      if (!state.stop) requestAnimationFrame(loop)
+      requestAnimationFrame(loop)
     }
     // 先同步记一帧当前已绘制态，再逐帧记。
     tick(performance.now())
@@ -339,7 +365,13 @@ type FrameOpts = {
 async function endFrames(page: Page, info: TestInfo, label: string, opts: FrameOpts = {}) {
   const { maxTransitions = 0, maxBad = 0, entry = false, release = false, knownBaseActionBad } = opts
   await page.waitForTimeout(50)
-  const fs = await page.evaluate(() => { const s = (globalThis as any).__apclipFrames; s.stop = true; return s.frames }) as Frame[]
+  const { frames: fs, unrendered, w, h } = await page.evaluate(() => {
+    const s = (globalThis as any).__apclipFrames
+    s.dispose()
+    return { frames: s.frames, unrendered: s.unrendered, w: innerWidth, h: innerHeight }
+  }) as { frames: Frame[]; unrendered: unknown[]; w: number; h: number }
+  expect(fs.length, `${label} sampled rendered frames`).toBeGreaterThan(1)
+  expect([fs.at(-1)?.w, fs.at(-1)?.h], `${label} observed final viewport after layout`).toEqual([w, h])
   const changes = fs.filter((f, i) => i > 0 && f.clip !== fs[i - 1]!.clip).length
   const stripChanges = fs.filter((f, i) => i > 0 && f.strip !== fs[i - 1]!.strip).length
   const bad = fs.filter((f) => f.misses.length > 0)
@@ -358,9 +390,9 @@ async function endFrames(page: Page, info: TestInfo, label: string, opts: FrameO
   const firstClipped = fs.findIndex((f) => f.gap != null && f.gap < -0.5)
   const badMs = bad.length ? bad[bad.length - 1]!.t - bad[0]!.t : 0
   const summary = { label, frames: fs.length, changes, stripChanges, bad: bad.length, badMs: Math.round(badMs), actionBad: actionBad.length, late: late.length, reclip, firstClip, firstClipped }
-  await info.attach(label, { body: JSON.stringify({ summary, bad, actionBad, late, frames: fs }), contentType: "application/json" })
-  if (shots) writeFileSync(join(shots, `${label}-frames.json`), JSON.stringify({ summary, bad, actionBad, late, frames: fs }))
-  console.log(`APCLIP ${label} frames=${fs.length} transitions=${changes} bad=${bad.length} badMs=${summary.badMs} actionBad=${actionBad.length} late=${late.length} reclip=${reclip} firstClip=${firstClip} firstClipped=${firstClipped}`)
+  await info.attach(label, { body: JSON.stringify({ summary, bad, actionBad, late, unrendered, frames: fs }), contentType: "application/json" })
+  if (shots) writeFileSync(join(shots, `${label}-frames.json`), JSON.stringify({ summary, bad, actionBad, late, unrendered, frames: fs }))
+  console.log(`APCLIP ${label} frames=${fs.length} transitions=${changes} bad=${bad.length} badMs=${summary.badMs} actionBad=${actionBad.length} late=${late.length} reclip=${reclip} firstClip=${firstClip} firstClipped=${firstClipped} unrendered=${unrendered.length}`)
   expect(bad.length, `${label} painted 5-point misses ${JSON.stringify(bad)}`).toBeLessThanOrEqual(maxBad)
   expect(changes, `${label} no painted reversal`).toBeLessThanOrEqual(maxTransitions)
   // 豁免只在 run 停前剥掉 send/stop 的 >430 / >top−13（③ 那 1 帧再加 send/stop 5pt）；排队芯片 / 排队坞、run 停后全部照判。

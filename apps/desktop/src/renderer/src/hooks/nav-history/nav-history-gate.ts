@@ -25,7 +25,13 @@ export function isHistorySuppressed(): boolean {
 }
 
 /** 用户点击会话或新建对话。历史恢复自己会传 stale，不走这里。 */
-export function noteExternalNavigation(): void {
-  if (suppress === 0) return
+export function noteExternalNavigation(): number {
   token += 1
+  return token
+}
+
+/** 会话加载也使用同一前台导航水位；后点的标签和历史跳转都可作废旧请求。 */
+export function beginForegroundNavigation(): () => boolean {
+  const navigation = noteExternalNavigation()
+  return () => !isApplyCurrent(navigation)
 }

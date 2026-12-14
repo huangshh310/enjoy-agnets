@@ -131,6 +131,7 @@ export function RightPane({
         tabs.map((tab) => (
           <div
             key={tab.id}
+            data-inspector-tab-body=""
             hidden={tab.id !== activeId}
             className={
               tab.id === activeId ? "flex min-h-0 flex-1 flex-col" : "hidden min-h-0 flex-1 flex-col"

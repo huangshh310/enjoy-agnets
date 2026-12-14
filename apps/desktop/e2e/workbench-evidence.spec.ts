@@ -6,6 +6,7 @@ import { join } from "node:path"
 import { expect, test, type Locator, type Page } from "@playwright/test"
 import { closeForRelaunch, firstWindow, relaunchElectron } from "./approval-restart-helpers"
 import { forceTheme } from "./base-p0-1-launch"
+import { sendComposer } from "./send-composer"
 
 const output = join(process.cwd(), "test-results", "workbench-evidence")
 const wide = { width: 1100, height: 720, lang: "zh", theme: "light", mode: "normal-minimum" } as const
@@ -416,6 +417,29 @@ test("工作台云端验收：中文项目和会话、英文深色键盘关闭�
     await expect(dock).toHaveCSS("border-top-left-radius", "0px")
     await expect(dock).toHaveCSS("border-bottom-right-radius", "13px")
     shots.push(await capture(page, wide, "inspector-tabs-overflow"))
+    await toggle.click()
+    await expect(toggle).toHaveAttribute("aria-pressed", "false")
+    const promptText = "梳理这个项目的目录结构。"
+    await sendComposer(page, composer, promptText)
+    await expect(page.getByTestId("user-bubble")).toContainText(promptText)
+    const transcript = page.locator("[data-thread-reading-column]")
+    await expect(transcript).toContainText("stub-ok")
+    const inputCluster = page.locator("[data-chat-composer-cluster]")
+    const alignedWidth = async () => {
+      const [reading, input] = await Promise.all([transcript.boundingBox(), inputCluster.boundingBox()])
+      if (!reading || !input || Math.abs(reading.x - input.x) > 2 || Math.abs(reading.width - input.width) > 2) return 0
+      return Math.round(reading.width)
+    }
+    await expect.poll(alignedWidth).toBe(736)
+    await page.setViewportSize({ width: 1440, height: wide.height })
+    await expect.poll(alignedWidth).toBeGreaterThan(950)
+    await page.setViewportSize({ width: 733, height: 480 })
+    await expect(transcript).toHaveCSS("max-width", "none")
+    await expect(inputCluster).toHaveCSS("max-width", "none")
+    await page.setViewportSize({ width: wide.width, height: wide.height })
+    await expect.poll(alignedWidth).toBe(736)
+    await page.mouse.move(1, 1)
+    shots.push(await capture(page, wide, "active-conversation"))
   })
   await withWorkbench(narrow, async (page) => {
     await expectHeaderGeometry(page, narrowTitles.length, true, true)

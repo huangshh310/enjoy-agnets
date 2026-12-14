@@ -738,7 +738,8 @@ function reactLikeComposerDom(initial: string) {
   return { el, off }
 }
 
-test("必修 ①（清单 10）：延迟写回落地后，React 两次提交把光标冲到末尾 → 再放回用户打的字末尾", async () => {
+test("必修 ①（清单 10）：延迟写回落地后，React 两次提交把光标冲到末尾 → 再放回用户打的字末尾", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] })
   pendingMod.resetPendingRewindsForTest({ pollMs: 5 })
   seedSession()
   const { el, off } = reactLikeComposerDom("")
@@ -751,8 +752,16 @@ test("必修 ①（清单 10）：延迟写回落地后，React 两次提交把�
     el.composing("我在打字")
     setComposerComposing(false)
     el.typed("我在打字")
-    await tick(120)
-    assert.equal(el.value, `我在打字\n${TEXT}`)
+    // 先运行轮询，等两次模拟 React 提交；再单独推进光标修复帧。
+    // 等总共 120ms 不等于等到「轮询之后的一帧」：慢 runner 可能同时唤醒两个计时器。
+    t.mock.timers.tick(5)
+    await Promise.resolve()
+    await Promise.resolve()
+    const merged = `我在打字\n${TEXT}`
+    assert.equal(el.value, merged)
+    assert.deepEqual([el.selectionStart, el.selectionEnd], [merged.length, merged.length], "React 提交确实曾冲掉光标")
+    t.mock.timers.tick(16)
+    assert.equal(el.value, merged)
     assert.equal(useChatStore.getState().composer, `我在打字\n${TEXT}`)
     assert.deepEqual([el.selectionStart, el.selectionEnd], [4, 4], "光标在「我在打字」后面，不在原话末尾")
     assert.equal(pendingMod.readPendingRewind("ses_r"), undefined)
@@ -761,7 +770,8 @@ test("必修 ①（清单 10）：延迟写回落地后，React 两次提交把�
   }
 })
 
-test("必修 ①：落地后用户马上挪了光标 / 接着打字 → 不跟用户抢", async () => {
+test("必修 ①：落地后用户马上挪了光标 / 接着打字 → 不跟用户抢", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] })
   pendingMod.resetPendingRewindsForTest({ pollMs: 5 })
   seedSession()
   const { el, off } = reactLikeComposerDom("")
@@ -771,11 +781,11 @@ test("必修 ①：落地后用户马上挪了光标 / 接着打字 → 不跟�
     setComposerComposing(false)
     el.typed("ab")
     // 等写回落地 + React 两次提交（微任务），再在光标跟随的窗口里（≤ 10 帧）由用户把光标放到 1。
-    for (let i = 0; i < 200 && el.value !== `ab\n${TEXT}`; i++) await tick(1)
+    t.mock.timers.tick(5)
     await Promise.resolve()
     await Promise.resolve()
     el.setSelectionRange(1, 1)
-    await tick(120)
+    t.mock.timers.tick(16)
     assert.equal(el.value, `ab\n${TEXT}`)
     assert.deepEqual([el.selectionStart, el.selectionEnd], [1, 1], "用户自己放的光标没被改")
   } finally {
