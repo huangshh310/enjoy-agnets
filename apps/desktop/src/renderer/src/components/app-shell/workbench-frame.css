@@ -6,7 +6,7 @@
     border-radius: var(--workbench-outer-radius);
   }
 
-  > [data-nav-card][data-overlay="true"],
+  > [data-testid="nav-card-slot"] > [data-nav-card][data-overlay="true"],
   [data-testid="inspector-host"][data-drawer="open"],
   [data-testid="right-pane-shell"] {
     border-radius: 0;
@@ -111,7 +111,8 @@
     [data-thread-reading-column],
     &:has([data-thread-reading-column]):not(:has([data-testid="permission-dock"])) [data-chat-composer-cluster] {
       width: 100%;
-      max-width: 46rem;
+      /* 典型桌面沿用 46rem；大舞台逐步让宽，保留底栏完整按钮及其响应式预算。 */
+      max-width: max(46rem, calc(100% - 5rem));
       margin-inline: auto;
     }
   }

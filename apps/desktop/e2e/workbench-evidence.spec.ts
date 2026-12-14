@@ -424,8 +424,17 @@ test("工作台云端验收：中文项目和会话、英文深色键盘关闭�
     await expect(page.getByTestId("user-bubble")).toContainText(promptText)
     const transcript = page.locator("[data-thread-reading-column]")
     await expect(transcript).toContainText("stub-ok")
-    await expect(transcript).toHaveCSS("max-width", "736px")
-    await expect(page.locator("[data-chat-composer-cluster]")).toHaveCSS("max-width", "736px")
+    const inputCluster = page.locator("[data-chat-composer-cluster]")
+    const alignedWidth = async () => {
+      const [reading, input] = await Promise.all([transcript.boundingBox(), inputCluster.boundingBox()])
+      if (!reading || !input || Math.abs(reading.x - input.x) > 2 || Math.abs(reading.width - input.width) > 2) return 0
+      return Math.round(reading.width)
+    }
+    await expect.poll(alignedWidth).toBe(736)
+    await page.setViewportSize({ width: 1440, height: wide.height })
+    await expect.poll(alignedWidth).toBeGreaterThan(950)
+    await page.setViewportSize({ width: wide.width, height: wide.height })
+    await expect.poll(alignedWidth).toBe(736)
     await page.mouse.move(1, 1)
     shots.push(await capture(page, wide, "active-conversation"))
   })
