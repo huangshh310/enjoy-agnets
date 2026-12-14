@@ -172,8 +172,7 @@ function ChatThreadBody(props: {
   const reviewPhase = reviewGatePhase({ running, workflowStatus })
   const pendingApproval = useChatStore((state) => state.pendingApproval)
   const workspaceKind = useChatStore((state) => state.workspaceKind)
-  const wideWorkspaceTools = useWideWorkspaceTools()
-  const moveWorkspaceTools = wideWorkspaceTools && workspaceKind !== "ssh" && !running && !pendingApproval && !props.historyPending
+  const moveWorkspaceTools = useWideWorkspaceTools(workspaceKind !== "ssh" && !running && !pendingApproval && !props.historyPending)
   const notice = useChatStore((state) => state.notice)
   // 空会话上段挂了红卡 / 提示卡：下段 pills 区不再与上段平分剩余高度，让问候标题留在可视区（luna main-155 patrol-21/22/51）。
   const emptyHasBanner = Boolean((error && !isComposerRailNotice(error)) || notice)

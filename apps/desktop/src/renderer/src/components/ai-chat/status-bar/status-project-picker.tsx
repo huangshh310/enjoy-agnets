@@ -56,6 +56,7 @@ export function StatusProjectPicker({ workspaceRootLabel }: { workspaceRootLabel
         <button
           type="button"
           data-testid="status-project-picker"
+          data-workspace-picker="project"
           title={t("chat.searchProjects")}
           className="inline-flex min-w-16 max-w-36 cursor-pointer items-center gap-1 rounded-md px-1 py-0.5 hover:bg-background-secondary-hover hover:text-text-primary"
         >
@@ -64,6 +65,8 @@ export function StatusProjectPicker({ workspaceRootLabel }: { workspaceRootLabel
         </button>
       </PopoverTrigger>
       <PopoverContent
+        data-testid="status-project-menu"
+        data-workspace-picker="project"
         align="start"
         side="top"
         sideOffset={8}

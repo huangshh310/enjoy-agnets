@@ -72,6 +72,7 @@ export function StatusBranchPicker() {
         <button
           type="button"
           data-testid="status-branch-picker"
+          data-workspace-picker="branch"
           title={t("chat.switchBranch")}
           className="inline-flex min-w-16 max-w-36 cursor-pointer items-center gap-1 rounded-md px-1 py-0.5 hover:bg-background-secondary-hover hover:text-text-primary"
         >
@@ -80,6 +81,7 @@ export function StatusBranchPicker() {
         </button>
       </PopoverTrigger>
       <PopoverContent
+        data-workspace-picker="branch"
         align="start"
         side="top"
         sideOffset={8}
