@@ -105,6 +105,30 @@
   }
 }
 
+/* 对话中的输入壳沿用空态小圆角；焦点用可见细线而不是叠蓝色外环和阴影。 */
+[data-skin="classic"] [data-shell-canvas][data-chat-module]:not(:has([data-remote-status-strip])) [data-chat-surface="thread"] [data-thread-reading-frame] [data-composer-shell] {
+  border-radius: 0.75rem;
+
+  &:not([data-composer-dragging]) {
+    box-shadow: none;
+    border-color: var(--color-border-button-default);
+
+    &:is(:hover, [data-composer-focus="quiet"]) {
+      border-color: color-mix(in srgb, var(--color-text-primary) 28%, var(--color-border-button-default));
+    }
+
+    &[data-composer-focus="active"] {
+      border-color: transparent;
+      outline: 2px solid color-mix(in srgb, var(--color-text-primary) 58%, var(--color-border-button-default));
+      outline-offset: -1px;
+    }
+  }
+
+  > [data-composer-drop-overlay] {
+    border-radius: inherit;
+  }
+}
+
 /* 正文以阅读列为中心；刻度仍留在视口边缘，不进入滚动内容。 */
 @media (min-width: 900px) and (min-height: 601px) {
   [data-skin="classic"] [data-shell-canvas][data-chat-module]:not(:has([data-remote-status-strip])) [data-chat-surface="thread"] [data-thread-reading-frame] {
