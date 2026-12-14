@@ -231,6 +231,67 @@ async function exerciseSidebarOverlay(page: Page, takeScreenshot: () => Promise<
   }
 }
 
+async function exerciseSessionTabOverflow(page: Page) {
+  const strip = page.getByTestId("session-tab-strip")
+  const chooser = page.getByTestId("session-tab-overflow")
+  const active = strip.locator('[data-testid="session-tab"][data-active="true"]')
+  const previousId = await active.getAttribute("data-session-id")
+  if (!previousId) throw new Error("Missing foreground tab")
+  const previous = strip.locator(`[data-session-id="${previousId}"]`).getByRole("tab")
+  const composer = page.getByTestId("composer-input")
+  const readIds = () => strip.getByTestId("session-tab").evaluateAll((tabs) => tabs.map((tab) => tab.dataset.sessionId))
+  const ids = await readIds()
+  const draft = "Overflow selection must preserve this draft"
+  await composer.fill(draft)
+  await expect(chooser).toBeInViewport({ ratio: 1 })
+  const originalWidth = (await strip.boundingBox())?.width
+  for (const width of [710, 820]) {
+    await page.setViewportSize({ width, height: narrow.height })
+    await page.setViewportSize({ width: narrow.width, height: narrow.height })
+    await expect(chooser).toBeInViewport({ ratio: 1 })
+    await expect.poll(async () => (await strip.boundingBox())?.width).toBe(originalWidth)
+  }
+
+  await chooser.focus()
+  await page.keyboard.press("Enter")
+  const menu = page.getByRole("menu")
+  await expect(menu).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(chooser).toBeFocused()
+
+  // 菜单打开期间放宽后，触发钮会消失；Esc 将焦点交给仍选中的标签。
+  await page.keyboard.press("Enter")
+  await expect(menu).toBeVisible()
+  await page.setViewportSize({ width: 1900, height: narrow.height })
+  await expect.poll(() => strip.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+  await page.keyboard.press("Escape")
+  await expect(previous).toBeFocused()
+  await expect(chooser).toHaveCount(0)
+  await page.setViewportSize({ width: narrow.width, height: narrow.height })
+  await expect(chooser).toBeInViewport({ ratio: 1 })
+  await chooser.focus()
+  await page.keyboard.press("Enter")
+  const hidden = menu.locator("[data-hidden-session-id]").first()
+  await expect(hidden).toBeFocused()
+  const id = await hidden.getAttribute("data-hidden-session-id")
+  if (!id || id === previousId) throw new Error("Expected a different clipped tab")
+  const chosen = strip.locator(`[data-session-id="${id}"]`)
+  expect(await chosen.evaluate((el) => {
+    const rect = el.getBoundingClientRect()
+    const viewport = el.parentElement!.getBoundingClientRect()
+    return rect.left < viewport.left - 1 || rect.right > viewport.right + 1
+  })).toBe(true)
+  await page.keyboard.press("Enter")
+  await expect(chosen).toHaveAttribute("data-active", "true")
+  await expect(chosen.getByRole("tab")).toBeFocused()
+  await expect(chosen).toBeInViewport({ ratio: 0.98 })
+  expect(await readIds()).toEqual(ids)
+  await previous.click()
+  await expect(active).toHaveAttribute("data-session-id", previousId)
+  await expect(composer).toHaveValue(draft)
+  await composer.clear()
+}
+
 async function exerciseInspectorReopen(page: Page, fixture: Fixture) {
   const host = page.getByTestId("inspector-host")
   const shell = page.getByTestId("right-pane-shell")
@@ -304,6 +365,8 @@ test("工作台云端验收：中文项目和会话、英文深色键盘关闭�
         Math.abs(content.y - work.y) <= 1 && Math.abs(content.height - work.height) <= 1
     }).toBe(true)
     await expect(stage).toHaveCSS("border-top-left-radius", "0px")
+    await expect(stage).toHaveCSS("border-top-right-radius", "13px")
+    await expect(nav.locator("[data-nav-context]")).toHaveCSS("border-top-left-radius", "13px")
     const title = page.getByTestId("chat-breadcrumb-title")
     await expect(title).toHaveText(wideTitles[wideTitles.length - 1]!)
     await expect.poll(() => title.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
@@ -349,16 +412,23 @@ test("工作台云端验收：中文项目和会话、英文深色键盘关闭�
     await toggle.click()
     await expect(toggle).toHaveAttribute("aria-pressed", "true")
     await exerciseInspectorReopen(page, wide)
+    const dock = page.getByTestId("right-pane-shell")
+    await expect(dock).toHaveCSS("border-top-left-radius", "0px")
+    await expect(dock).toHaveCSS("border-bottom-right-radius", "13px")
     shots.push(await capture(page, wide, "inspector-tabs-overflow"))
   })
   await withWorkbench(narrow, async (page) => {
     await expectHeaderGeometry(page, narrowTitles.length, true, true)
     const shell = page.getByTestId("right-pane-shell")
+    await expect(page.getByTestId("inspector-host")).toHaveCSS("border-top-left-radius", "0px")
+    await expect(shell).toHaveCSS("border-top-left-radius", "0px")
     const context = shell.getByTestId("pane-pick-context")
     await context.focus()
     await page.keyboard.press("Enter")
     const tab = shell.locator("button[data-pane-tab-id]").filter({ hasText: /^Context$/ })
     await expect(tab).toBeFocused()
+    const contextTile = shell.locator("[data-context-inspector-dashboard] > section").first()
+    await expect(contextTile).toHaveCSS("border-top-left-radius", "8px")
     await page.keyboard.press("Tab")
     const close = shell.getByRole("button", { name: "Close Context", exact: true })
     shots.push(await capture(page, narrow, "close-focused", close))
@@ -381,8 +451,16 @@ test("工作台云端验收：中文项目和会话、英文深色键盘关闭�
     await expect(emptyHeading.getByText("Orbit Studio", { exact: true })).toBeHidden()
     await expect(emptyHeading.getByText("Describe what you want to accomplish, or pick an example below.", { exact: true })).toBeHidden()
     await expect(page.getByTestId("composer-input")).toHaveCSS("min-height", "72px")
+    await exerciseSessionTabOverflow(page)
+    const moreTabs = page.getByTestId("session-tab-overflow")
+    await moreTabs.focus()
+    await page.keyboard.press("Enter")
+    await expect(page.getByRole("menu").locator("[data-hidden-session-id]").first()).toBeFocused()
+    shots.push(await capture(page, narrow, "chat-tabs-overflow"))
+    await page.keyboard.press("Escape")
     shots.push(await capture(page, narrow, "chat-tabs"))
     await exerciseSidebarOverlay(page, async () => {
+      await expect(page.getByTestId("nav-card")).toHaveCSS("border-top-left-radius", "0px")
       shots.push(await capture(page, narrow, "sidebar-overlay"))
     })
     await expect(active).toHaveAttribute("data-session-id", id)
