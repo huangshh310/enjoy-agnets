@@ -508,7 +508,7 @@ test("工作台云端验收：中文项目和会话、英文深色键盘关闭�
     const tab = shell.locator("button[data-pane-tab-id]").filter({ hasText: /^Context$/ })
     await expect(tab).toBeFocused()
     const contextTile = shell.locator("[data-context-inspector-dashboard] > section").first()
-    await expect(contextTile).toHaveCSS("border-top-left-radius", "8px")
+    await expect(contextTile).toHaveCSS("border-top-left-radius", "0px")
     await page.keyboard.press("Tab")
     const close = shell.getByRole("button", { name: "Close Context", exact: true })
     shots.push(await capture(page, narrow, "close-focused", close))

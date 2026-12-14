@@ -1,0 +1,173 @@
+/** Native evidence for the shared module navigation and an empty local conversation. */
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { expect, test, type Locator, type Page } from "@playwright/test"
+import { closeForRelaunch, firstWindow, mainEntry, relaunchElectron } from "./approval-restart-helpers"
+import { forceTheme } from "./base-p0-1-launch"
+import { sendComposer } from "./send-composer"
+
+const output = join(process.cwd(), "test-results", "workbench-evidence")
+
+test("新会话居中但编辑器仍贴底；资产侧栏鼠标无黑框、键盘焦点可见", async () => {
+  test.setTimeout(150_000)
+  test.skip(!existsSync(mainEntry), "out/main/index.js missing; run desktop build first")
+  const root = mkdtempSync(join(tmpdir(), "enjoy-landing-nav-"))
+  const profile = join(root, "profile")
+  mkdirSync(profile)
+  const app = await relaunchElectron({
+    ...process.env,
+    ENJOY_E2E_STUB: "1",
+    ENJOY_E2E_CHAT_READY: "key",
+    ENJOY_E2E_LANG: "zh",
+    ENJOY_E2E_USERDATA: profile,
+    ENJOY_DEV_USERDATA: "",
+    ENJOY_E2E_WORKSPACE: join(root, "Orbit Studio"),
+    ENJOY_E2E_WORKSPACES: "1",
+    ENJOY_E2E_SESSION_COUNT: "1"
+  })
+  try {
+    const page = await firstWindow(app)
+    await page.setViewportSize({ width: 1100, height: 720 })
+    await forceTheme(page, "light")
+    const upper = page.getByTestId("empty-start-upper")
+    const hero = page.getByTestId("empty-session-heading")
+    const composer = page.getByTestId("composer-input")
+    const art = hero.locator(".empty-landing-mark")
+    await expect(art).toBeVisible()
+    await expect(upper).toHaveCSS("background-image", "none")
+    await expect.poll(() => upper.evaluate((el) => getComputedStyle(el, "::before").pointerEvents)).toBe("none")
+    await expect.poll(() => upper.evaluate((el) => getComputedStyle(el, "::before").maskImage)).toContain("radial-gradient")
+    await expect.poll(async () => {
+      const [u, heroBox, input] = await Promise.all([upper.boundingBox(), hero.boundingBox(), composer.boundingBox()])
+      if (!u || !heroBox || !input) return false
+      return Math.abs(u.x + u.width / 2 - (heroBox.x + heroBox.width / 2)) <= 2 &&
+        Math.abs(u.y + u.height / 2 - (heroBox.y + heroBox.height / 2)) <= 38 &&
+        heroBox.y + heroBox.height < input.y
+    }).toBe(true)
+    mkdirSync(output, { recursive: true })
+    await page.mouse.move(2, 2)
+    await page.screenshot({ path: join(output, "zh-light-1100x720-landing-center.png"), animations: "disabled" })
+    const draft = "换布局也保留的草稿"
+    await composer.fill(draft)
+    await page.setViewportSize({ width: 733, height: 480 })
+    await expect(art).toBeHidden()
+    await expect(hero.getByRole("heading", { level: 1 })).toBeInViewport()
+    await expect(composer).toBeInViewport()
+    await expect(composer).toHaveValue(draft)
+    await page.setViewportSize({ width: 1100, height: 720 })
+    await expect(art).toBeVisible()
+    await expect(composer).toHaveValue(draft)
+
+    await page.getByTestId("rail-media").click()
+    const nav = page.getByTestId("module-nav-scroll")
+    const image = nav.getByTestId("module-nav-image")
+    const audio = nav.getByTestId("module-nav-audio")
+    const current = nav.locator('button[aria-current="page"]')
+    const rowHeight = await image.evaluate((row) => row.getBoundingClientRect().height)
+    await expectDockedModule(page)
+    await expect(page.getByTestId("media-studio-console")).toHaveCSS("box-shadow", "none")
+    await image.click()
+    await expect(image).toHaveAttribute("aria-current", "page")
+    await expect(current).toHaveCount(1)
+    await expect(image).toHaveCSS("border-top-left-radius", "6px")
+    await expectNoPointerFrame(image, rowHeight)
+    await page.mouse.move(2, 2)
+    await page.screenshot({ path: join(output, "zh-light-1100x720-media-selection.png"), animations: "disabled" })
+    await page.keyboard.press("Tab")
+    await expect(audio).toBeFocused()
+    await expect(audio).toHaveCSS("outline-width", "2px")
+    await page.keyboard.press("Enter")
+    await expect(audio).toBeFocused()
+    await expect(audio).toHaveAttribute("aria-current", "page")
+    await expect(current).toHaveCount(1)
+    await forceTheme(page, "dark")
+    await expect(audio).toHaveCSS("outline-width", "2px")
+    await page.screenshot({ path: join(output, "zh-dark-1100x720-media-keyboard.png"), animations: "disabled" })
+
+    // 检查同一主容器确实贯穿各模块，而不是只给资产页打补丁。
+    for (const id of ["knowledge", "workflows", "mcp", "skills", "inbox", "settings"]) {
+      const rail = page.getByTestId(`rail-${id}`)
+      await rail.click()
+      await expect(rail).toHaveAttribute("aria-current", "page")
+      await expectDockedModule(page)
+      await page.screenshot({ path: join(output, `zh-dark-1100x720-module-${id}.png`), animations: "disabled" })
+    }
+    const summary = page.getByTestId("settings-summary")
+    await expect(summary).toBeVisible()
+    await expect(summary).toHaveCSS("box-shadow", "none")
+    await expect(summary.getByRole("heading", { level: 2 })).toBeVisible()
+    const stats = summary.getByTestId("settings-summary-stat")
+    await expect(stats).toHaveCount(3)
+    await expect(stats.first()).toHaveCSS("border-top-width", "0px")
+    const permissionMode = page.getByRole("combobox", { name: "权限模式", exact: true })
+    await expect(permissionMode).toBeVisible()
+    await page.setViewportSize({ width: 733, height: 480 })
+    await permissionMode.scrollIntoViewIfNeeded()
+    await permissionMode.focus()
+    await page.keyboard.press("Enter")
+    await expect(page.getByRole("listbox")).toBeVisible()
+    await page.keyboard.press("Escape")
+    await expect(permissionMode).toBeFocused()
+    await page.setViewportSize({ width: 1100, height: 720 })
+
+    await page.getByTestId("rail-chat").click()
+    await expect(composer).toHaveValue(draft)
+    await sendComposer(page, composer, "确认新会话只能送出一次")
+    await expect(page.getByTestId("user-bubble")).toContainText("确认新会话只能送出一次")
+    await expect(hero).toHaveCount(0)
+    await expect(page.locator("[data-empty-landing]")).toHaveCount(0)
+    await expect(page.locator("body")).toContainText("stub-ok")
+    await page.getByTestId("right-pane-toggle").click()
+    await page.getByTestId("pane-pick-terminal").click()
+    const terminal = page.locator("[data-terminal-pane]")
+    const terminalInput = terminal.locator(".xterm-helper-textarea")
+    await expect(terminal).toContainText("Orbit Studio")
+    await terminalInput.focus()
+    await page.keyboard.press("ControlOrMeta+f")
+    const termFind = terminal.getByTestId("terminal-find-bar")
+    await expect(termFind.getByRole("textbox")).toBeFocused()
+    await termFind.getByRole("textbox").fill("Orbit")
+    const [findBox, termBox] = await Promise.all([
+      termFind.boundingBox(), terminal.locator("[data-xterm-renderer]").boundingBox()
+    ])
+    expect(findBox!.y + findBox!.height).toBeLessThanOrEqual(termBox!.y + 1)
+    await page.screenshot({ path: join(output, "zh-dark-1100x720-terminal-find.png"), animations: "disabled" })
+    await page.keyboard.press("Escape")
+    await expect(termFind).toHaveCount(0)
+    await expect(terminalInput).toBeFocused()
+    await terminal.getByRole("button", { name: "在终端查找…" }).click()
+    await expect(termFind.getByRole("textbox")).toHaveValue("")
+    await page.keyboard.press("Escape")
+    await page.screenshot({ path: join(output, "zh-dark-1100x720-terminal.png"), animations: "disabled" })
+
+  } finally {
+    await closeForRelaunch(app)
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+async function expectDockedModule(page: Page) {
+  const shell = page.getByTestId("secondary-page-main")
+  await expect(shell).toBeVisible()
+  await expect(shell).toHaveCSS("border-top-left-radius", "0px")
+  await expect(shell).toHaveCSS("border-top-right-radius", "10px")
+  await expect(shell).toHaveCSS("box-shadow", "none")
+  await expect.poll(async () => {
+    const [a, b] = await Promise.all([page.locator("[data-nav-context]").boundingBox(), shell.boundingBox()])
+    return a && b ? Math.abs(a.x + a.width - b.x) : Infinity
+  }).toBeLessThanOrEqual(1)
+}
+
+async function expectNoPointerFrame(row: Locator, height: number) {
+  const frames = await row.evaluate(async (el) => {
+    const observed = []
+    for (let index = 0; index < 8; index += 1) {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+      const { outlineStyle, borderTopWidth, boxShadow, transform, translate } = getComputedStyle(el)
+      observed.push([outlineStyle, borderTopWidth, boxShadow, transform, translate, el.getBoundingClientRect().height])
+    }
+    return observed
+  })
+  for (const sample of frames) expect(sample).toEqual(["none", "0px", "none", "none", "none", height])
+}

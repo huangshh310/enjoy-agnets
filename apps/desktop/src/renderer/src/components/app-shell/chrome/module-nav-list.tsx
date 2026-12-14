@@ -42,13 +42,6 @@ export function ModuleNavList({
   )
 }
 
-/** 徽标只走语义 token 两态：选中 accent、未选中中性。禁止 per-module 彩虹色相（ui spec 红线）。 */
-function navItemBadgeTheme(selected: boolean) {
-  return selected
-    ? "bg-accent-500/15 text-accent-500"
-    : "bg-background-secondary-default text-text-tertiary group-hover:bg-background-secondary-hover"
-}
-
 function NavRow({
   id,
   selected,
@@ -64,8 +57,6 @@ function NavRow({
   icon: SecondaryNavGroup["items"][number]["icon"]
   onClick: () => void
 }) {
-  const badgeStyle = navItemBadgeTheme(selected)
-
   return (
     <button
       type="button"
@@ -73,30 +64,20 @@ function NavRow({
       aria-current={selected ? "page" : undefined}
       onClick={onClick}
       className={cx(
-        "group relative flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left transition-all duration-200 ease-out active:scale-[0.98]",
+        "module-nav-row group flex min-h-8 w-full items-center gap-2 rounded-md px-2 py-1 text-left",
         selected
-          ? "border border-border-button-default/90 bg-background-primary-default text-text-primary shadow-xs"
-          : "text-text-secondary hover:bg-background-secondary-hover/80 hover:text-text-primary hover:translate-x-0.5"
+          ? "bg-background-tertiary-default text-text-primary"
+          : "text-text-secondary hover:bg-background-secondary-hover hover:text-text-primary"
       )}
     >
-      {selected ? (
-        <div className="absolute -left-1 bottom-2 top-2 w-1 rounded-r-full bg-accent-500 shadow-[0_0_8px] shadow-accent-500/60 animate-in fade-in zoom-in-75 duration-200" />
-      ) : null}
-      <div className={cx("flex size-6.5 shrink-0 items-center justify-center rounded-lg transition-all duration-200", badgeStyle)}>
+      <span className="grid size-5 shrink-0 place-items-center">
         <Icon className="size-3.5" aria-hidden />
-      </div>
-      <span className={cx("min-w-0 flex-1 truncate transition-colors", selected ? "text-caption-1-semibold" : "text-caption-1-medium")}>
+      </span>
+      <span className={cx("min-w-0 flex-1 truncate", selected ? "text-caption-1-semibold" : "text-caption-1-medium")}>
         {label}
       </span>
       {meta ? (
-        <span
-          className={cx(
-            "rounded-full px-2 py-0.5 font-mono",
-            selected
-              ? "bg-accent-500/10 text-caption-2-semibold text-accent-600"
-              : "bg-background-secondary-default text-caption-2-medium text-text-tertiary"
-          )}
-        >
+        <span className="px-0.5 font-mono text-caption-2-medium text-text-secondary tabular-nums">
           {meta}
         </span>
       ) : null}

@@ -16,7 +16,7 @@ export function InspectorRuntimeBar({
   contextWindow?: number
 }) {
   return (
-    <section className="mt-auto flex items-center justify-between gap-2 rounded-xl border border-separator-border/60 bg-background-secondary-default/20 px-3 py-2 font-mono text-caption-2-regular">
+    <section className="mt-auto flex items-center justify-between gap-2 px-1 py-3 font-mono text-caption-2-regular">
       <div className="flex min-w-0 items-center gap-1.5">
         <RiCpuLine className="size-3.5 shrink-0 text-accent-500" />
         <span className="truncate font-semibold text-text-primary" title={modelId}>

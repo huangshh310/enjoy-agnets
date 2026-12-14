@@ -15,20 +15,20 @@ export function UncompactedBody({
   onCompact: () => void
 }) {
   const t = useT()
-  const canCompact = messageCount > 2
+  if (messageCount <= 2 && !isCompacting) {
+    return <p className="text-caption-1-regular text-text-secondary">{t("chat.compactSessionTooShort")}</p>
+  }
 
   return (
-    <div className="flex flex-col gap-2.5 text-caption-2-regular text-text-secondary">
-      <p className="leading-relaxed text-text-tertiary">{t("chat.inspectorCompactionSuggest")}</p>
+    <div className="flex flex-col gap-2.5 text-caption-1-regular text-text-secondary">
+      <p>{t("chat.inspectorCompactionSuggest")}</p>
       <button
         type="button"
-        disabled={!canCompact || isCompacting}
+        disabled={isCompacting}
         onClick={onCompact}
         className={cx(
-          "flex w-full items-center justify-center gap-1.5 rounded-lg py-1.5 text-caption-1-medium font-medium transition-all shadow-2xs",
-          canCompact
-            ? "bg-cta text-cta-foreground hover:bg-cta-hover active:scale-98 cursor-pointer"
-            : "bg-background-secondary-default text-text-tertiary opacity-60 cursor-not-allowed"
+          "focus-ring flex w-fit items-center gap-1.5 rounded-md px-2.5 py-1.5 text-caption-1-medium transition-colors",
+          "bg-cta text-cta-foreground hover:bg-cta-hover cursor-pointer disabled:cursor-wait"
         )}
       >
         <RiSparklingLine className={cx("size-3.5", isCompacting && "animate-spin")} />

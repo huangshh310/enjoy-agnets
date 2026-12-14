@@ -70,7 +70,7 @@ function SearchChrome(props: {
   return (
     <div
       data-testid="terminal-find-bar"
-      className="absolute top-2 right-2 z-20 flex w-64 items-center gap-1 rounded-xl border border-border-button-default bg-background-primary-default px-2 py-1.5 shadow-card"
+      className="flex h-8 min-w-0 flex-1 items-center gap-1"
     >
       <RiSearchLine className="size-3.5 shrink-0 text-text-secondary" aria-hidden />
       <input
@@ -78,6 +78,7 @@ function SearchChrome(props: {
         value={props.query}
         onChange={(event) => props.onQuery(event.target.value)}
         onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return
           if (event.key === "Enter") {
             event.preventDefault()
             props.onStep(event.shiftKey ? -1 : 1)
@@ -88,6 +89,7 @@ function SearchChrome(props: {
             props.onClose()
           }
         }}
+        aria-label={props.placeholder}
         placeholder={props.placeholder}
         className="h-6 min-w-0 flex-1 bg-transparent text-caption-1-medium text-text-primary outline-hidden placeholder:text-text-secondary"
       />
@@ -117,8 +119,9 @@ function FindIconButton({
     <button
       type="button"
       title={title}
+      aria-label={title}
       onClick={onClick}
-      className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-text-secondary hover:bg-background-secondary-hover hover:text-text-primary"
+      className="focus-ring inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-text-secondary hover:bg-background-secondary-hover hover:text-text-primary"
     >
       {children}
     </button>

@@ -20,7 +20,7 @@ export function PaneWidthToggle({
       title={maximized ? t("chat.restoreWidth") : t("chat.expandWidth")}
       aria-pressed={maximized}
       onClick={onToggle}
-      className={maximized ? "bg-background-secondary-default text-text-primary" : undefined}
+      className={maximized ? "rounded-md bg-background-primary-default text-text-primary" : "rounded-md"}
     />
   )
 }

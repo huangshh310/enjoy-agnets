@@ -14,6 +14,7 @@ import { attachWebglOrDom } from "./xterm-webgl"
 export { requestOpenExternalQuiet }
 
 export type TerminalSearchApi = {
+  focusTerminal: () => void
   findNext: (query: string) => boolean
   findPrevious: (query: string) => boolean
   clearDecorations: () => void
@@ -43,6 +44,7 @@ export function attachXtermAddons(term: Terminal): AttachedXtermAddons {
   return {
     fit,
     search: {
+      focusTerminal: () => term.focus(),
       findNext: (query) => search.findNext(query),
       findPrevious: (query) => search.findPrevious(query),
       clearDecorations: () => search.clearDecorations()

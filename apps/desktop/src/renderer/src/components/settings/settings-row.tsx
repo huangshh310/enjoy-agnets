@@ -20,7 +20,7 @@ export function SettingsCard({
   return (
     <section
       id={id}
-      className="settings-card overflow-hidden rounded-2xl border border-border-button-default bg-background-primary-default"
+      className="settings-card overflow-hidden rounded-2xl border border-border-button-default bg-background-primary-default [[data-skin=classic]_&]:rounded-lg [[data-skin=classic]_&]:border-separator-border"
     >
       {title ? (
         <h3 className={cx(CARD_TITLE, dense ? CARD_TITLE_DENSE : CARD_TITLE_REGULAR)}>
@@ -44,14 +44,14 @@ export function SettingsRow({
   align?: "center" | "start"
 }) {
   return (
-    <div className={cx("flex gap-6 px-5 py-4", align === "center" ? "items-center" : "items-start")}>
-      <div className="min-w-0 flex-1">
+    <div className={cx("flex gap-6 px-5 py-4 [[data-skin=classic]_&]:flex-wrap [[data-skin=classic]_&]:gap-x-4 [[data-skin=classic]_&]:gap-y-2 [[data-skin=classic]_&]:px-4 [[data-skin=classic]_&]:py-3", align === "center" ? "items-center" : "items-start")}>
+      <div className="min-w-0 flex-1 [[data-skin=classic]_&]:basis-48">
         <p className="text-body-medium text-text-primary">{title}</p>
         {description ? (
           <div className="mt-1 max-w-xl text-caption-1-medium text-text-secondary">{description}</div>
         ) : null}
       </div>
-      <div className="shrink-0">{children}</div>
+      <div className="min-w-0 max-w-full shrink-0">{children}</div>
     </div>
   )
 }

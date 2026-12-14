@@ -1,7 +1,7 @@
 /**
  * 右栏顶栏：已开标签、+ 再开一项、收起。
  */
-import { useLayoutEffect, useRef, useState } from "react"
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react"
 import { RiAddLine, RiArrowDownSLine, RiCloseLine, RiContractRightLine } from "@remixicon/react"
 import { QuietIconButton } from "@/components/base/buttons/quiet-icon-button"
 import {
@@ -45,6 +45,27 @@ export function RightPaneChrome({
   const [menuIds, setMenuIds] = useState<string[] | null>(null)
   const selectedFromMenu = useRef<string | null>(null)
 
+  function moveFocus(event: KeyboardEvent<HTMLButtonElement>) {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    const strip = rail.current
+    if (!strip) return
+    const buttons = Array.from(strip.querySelectorAll<HTMLButtonElement>("button[data-pane-tab-id]"))
+    const index = buttons.indexOf(event.currentTarget)
+    const last = buttons.length - 1
+    const positions: Record<string, number> = {
+      ArrowLeft: index === 0 ? last : index - 1,
+      ArrowRight: index === last ? 0 : index + 1,
+      Home: 0,
+      End: last
+    }
+    const target = buttons[positions[event.key]]
+    if (!target?.parentElement) return
+    event.preventDefault()
+    event.stopPropagation()
+    revealPaneTab(strip, target.parentElement)
+    target.focus({ preventScroll: true })
+  }
+
   function returnFromMenu(event: Event) {
     const selected = selectedFromMenu.current
     selectedFromMenu.current = null
@@ -84,7 +105,7 @@ export function RightPaneChrome({
     return () => observer.disconnect()
   }, [tabs, activeId])
   return (
-    <div className="flex h-11 shrink-0 items-center gap-1 border-b border-separator-border pl-2 pr-3">
+    <div className="flex h-12 shrink-0 items-center gap-1 border-b border-separator-border bg-background-secondary-default pl-2 pr-3">
       <div
         ref={rail}
         data-testid="right-pane-tab-strip"
@@ -100,18 +121,19 @@ export function RightPaneChrome({
               data-pane-tab-entry={tab.id}
               data-pane-tab-active={selected ? "" : undefined}
               className={cx(
-                "group flex h-7 max-w-32 shrink-0 items-center gap-0.5 rounded-md border pl-1.5 pr-0.5",
+                "group flex h-7 max-w-32 shrink-0 items-center gap-0.5 rounded-md pl-1.5 pr-0.5 transition-colors motion-reduce:transition-none",
                 selected
-                  ? "border-separator-border-strong bg-background-primary-default text-text-primary"
-                  : "border-transparent text-text-secondary hover:bg-background-secondary-hover"
+                  ? "bg-background-primary-default text-text-primary"
+                  : "text-text-secondary hover:bg-background-secondary-hover"
               )}
             >
               <button
                 type="button"
                 data-pane-tab-id={tab.id}
                 aria-current={selected ? "true" : undefined}
+                onKeyDown={moveFocus}
                 onClick={() => onSelect(tab.id)}
-                className={cx("flex min-w-0 items-center gap-1.5 rounded-md py-1", PANE_FOCUS)}
+                className={cx("flex min-w-0 cursor-pointer items-center gap-1.5 rounded py-1", PANE_FOCUS)}
               >
                 <Icon className="size-3.5 shrink-0" aria-hidden />
                 <span className="truncate text-caption-1-medium">{def.label}</span>
@@ -121,7 +143,7 @@ export function RightPaneChrome({
                 aria-label={t("chat.closePane", { name: def.label })}
                 onClick={(event) => onClose(tab, event.currentTarget === document.activeElement)}
                 className={cx(
-                  "grid size-5 shrink-0 place-items-center rounded text-foreground-icon-secondary hover:bg-background-secondary-hover group-hover:opacity-100 group-focus-within:opacity-100",
+                  "grid size-5 shrink-0 cursor-pointer place-items-center rounded text-foreground-icon-secondary hover:bg-background-secondary-hover group-hover:opacity-100 group-focus-within:opacity-100",
                   !selected && "opacity-0",
                   PANE_FOCUS
                 )}
@@ -133,7 +155,7 @@ export function RightPaneChrome({
         })}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <QuietIconButton icon={RiAddLine} className="shrink-0" aria-label={t("chat.openPane")} />
+          <QuietIconButton icon={RiAddLine} className="shrink-0 rounded-md" aria-label={t("chat.openPane")} />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-56">
           {tools.map((tool) => {
@@ -154,7 +176,7 @@ export function RightPaneChrome({
           <DropdownMenuTrigger asChild>
             <QuietIconButton
               icon={RiArrowDownSLine}
-              className="shrink-0"
+              className="shrink-0 rounded-md"
               aria-label={t("chat.hiddenPaneTabs")}
               data-testid="right-pane-hidden-tabs"
             />
@@ -179,7 +201,7 @@ export function RightPaneChrome({
         </DropdownMenu>
       ) : null}
       <PaneWidthToggle maximized={maximized} onToggle={onToggleWidth} />
-      <QuietIconButton icon={RiContractRightLine} aria-label={t("chat.collapsePane")} onClick={onCollapse} />
+      <QuietIconButton icon={RiContractRightLine} className="shrink-0 rounded-md" aria-label={t("chat.collapsePane")} onClick={onCollapse} />
     </div>
   )
 }

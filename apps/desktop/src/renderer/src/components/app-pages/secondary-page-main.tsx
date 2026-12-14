@@ -17,7 +17,10 @@ export function SecondaryPageMain(props: {
   const fill = contentWidth === "fill"
 
   return (
-    <main className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-3xl border border-border-button-default/40 bg-background-primary-default shadow-card">
+    <main
+      data-testid="secondary-page-main"
+      className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-3xl border border-border-button-default/40 bg-background-primary-default shadow-card [[data-skin=classic]_&]:rounded-2lg [[data-skin=classic]_&]:shadow-none"
+    >
       {fill ? (
         <>
           {!hideChrome ? (

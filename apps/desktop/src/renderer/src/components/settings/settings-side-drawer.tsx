@@ -89,7 +89,7 @@ export function SettingsSideDrawer({
         aria-labelledby={labelledBy}
         tabIndex={-1}
         className={cx(
-          "absolute inset-y-3 right-3 z-10 flex min-w-0 flex-col overflow-hidden rounded-3xl border border-separator-border/80 bg-background-primary-default shadow-card",
+          "absolute inset-y-3 right-3 z-10 flex min-w-0 flex-col overflow-hidden rounded-3xl border border-separator-border/80 bg-background-primary-default shadow-card [[data-skin=classic]_&]:inset-y-0 [[data-skin=classic]_&]:right-0 [[data-skin=classic]_&]:rounded-none [[data-skin=classic]_&]:shadow-none",
           motion && "animate-in slide-in-from-right duration-250",
           widthClass
         )}

@@ -35,10 +35,10 @@ export function InspectorToolsMatrix({
   )
 
   return (
-    <section className="flex flex-col gap-2.5 rounded-xl border border-separator-border/70 bg-background-primary-default p-3.5 shadow-2xs">
+    <section className="flex flex-col gap-2.5 px-1 py-3">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-1.5 text-caption-1-medium font-semibold text-text-primary">
-          <RiShieldLine className="size-4 text-accent-500" />
+          <RiShieldLine className="size-4 text-foreground-icon-secondary" />
           <span>{t("chat.inspectorToolsPolicy")}</span>
         </div>
         {running ? (
@@ -112,20 +112,20 @@ function PolicyGrid({
   ]
 
   return (
-    <div className="grid grid-cols-2 gap-1.5 font-mono text-caption-2-regular">
+    <div className="grid gap-3 text-caption-1-regular @[22rem]:grid-cols-2">
       {tiles.map((tile) => (
         <div
           key={tile.id}
-          className="flex flex-col gap-1 rounded-lg border border-separator-border/50 bg-background-secondary-default/30 p-2"
+          className="flex flex-col gap-1 min-w-0"
         >
-          <div className="flex items-center justify-between font-medium text-text-secondary">
+          <div className="flex flex-wrap items-center justify-between gap-1 font-medium text-text-secondary">
             <span className="flex items-center gap-1">
               <tile.icon className={`size-3 ${tile.iconClass}`} />
               <span>{tile.title}</span>
             </span>
             <span className={`text-caption-2-medium ${tile.policyClass}`}>{tile.policy}</span>
           </div>
-          <div className="truncate text-caption-2-regular text-text-tertiary">{tile.detail}</div>
+          <div className="wrap-anywhere text-caption-2-regular text-text-secondary">{tile.detail}</div>
         </div>
       ))}
     </div>
