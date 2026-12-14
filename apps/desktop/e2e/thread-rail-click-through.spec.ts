@@ -132,6 +132,7 @@ test("刻度本身仍可用：真实鼠标悬停出预览卡，点击滚到对�
     ENJOY_E2E_STUB: "1",
     ENJOY_E2E_LANG: "zh",
     ENJOY_E2E_CHAT_READY: "key",
+    ENJOY_E2E_SESSION_COUNT: "2",
     ENJOY_E2E_WORKSPACE: workspace,
     ENJOY_E2E_USERDATA: userData
   })
@@ -139,6 +140,30 @@ test("刻度本身仍可用：真实鼠标悬停出预览卡，点击滚到对�
     const window = await firstWindow(app)
     await window.setViewportSize({ width: 1099, height: 720 })
     const composer = window.locator('[data-testid="composer-input"]')
+    const savedTabs = window.getByTestId("session-tab-strip")
+    const foreground = savedTabs.locator('[data-active="true"]')
+    const initialId = await foreground.getAttribute("data-session-id")
+    if (!initialId) throw new Error("Expected a foreground tab")
+    const rows = window.locator('[data-session-surface="tree"][data-session-id]')
+    await expect(rows).toHaveCount(2)
+    const other = rows.and(window.locator(`:not([data-session-id="${initialId}"])`))
+    const otherId = await other.getAttribute("data-session-id")
+    if (!otherId) throw new Error("Expected a second seeded chat")
+    await rows.evaluateAll(async (nodes) => {
+      for (const [i, node] of nodes.entries()) {
+        const id = (node as HTMLElement).dataset.sessionId
+        if (!id) throw new Error("Missing session ID")
+        await globalThis.ide.session.rename({ sessionId: id, title: "会话位置 " + i })
+      }
+    })
+    await window.reload()
+    const firstTab = savedTabs.locator(`[data-session-id="${initialId}"]`)
+    const secondTab = savedTabs.locator(`[data-session-id="${otherId}"]`)
+    await other.locator(":scope > button").first().click({ modifiers: [process.platform === "darwin" ? "Meta" : "Control"] })
+    await expect(secondTab).toHaveAttribute("data-active", "true")
+    await composer.fill("另一个会话的未发送草稿")
+    await firstTab.getByRole("tab").click()
+    await expect(firstTab).toHaveAttribute("data-active", "true")
     const filler = "，这一句故意写长一点好把会话撑出一屏".repeat(12)
     const prompts = ["刻度一号 alpha", "刻度二号 beta", "刻度三号 gamma", "刻度四号 delta", "刻度五号 epsilon"]
     let firstId: string | null = null
@@ -241,6 +266,29 @@ test("刻度本身仍可用：真实鼠标悬停出预览卡，点击滚到对�
     // 移开后预览收起，不残留在消息上。
     await window.mouse.move(200, 300)
     await expect(card).toHaveCount(0, { timeout: 3_000 })
+
+    // 真切两次会话标签：B 不泄漏 A 的历史，返回 A 要留在旧消息，而不是回到末尾。
+    await composer.fill("第一页旧消息旁的草稿")
+    const before = await threadPosition(scroller, firstSelector)
+    expect(before).toMatchObject({ visible: true })
+    await secondTab.getByRole("tab").click()
+    await expect(secondTab).toHaveAttribute("data-active", "true")
+    await expect(composer).toHaveValue("另一个会话的未发送草稿")
+    await expect(window.locator(firstSelector)).toHaveCount(0)
+    await window.emulateMedia({ reducedMotion: "reduce" })
+    await firstTab.getByRole("tab").click()
+    await expect(firstTab).toHaveAttribute("data-active", "true")
+    await expect(composer).toHaveValue("第一页旧消息旁的草稿")
+    await expect.poll(async () => {
+      const actual = await threadPosition(scroller, firstSelector)
+      if (!actual.visible) return false
+      await window.waitForTimeout(600)
+      const settled = await threadPosition(scroller, firstSelector)
+      return Boolean(settled.visible && "rowTop" in settled && "rowTop" in before &&
+        Math.abs(settled.rowTop! - before.rowTop!) <= 24)
+    }).toBe(true)
+    expect(await window.locator("[data-thread-root]").evaluate((el) => el.getAnimations().length)).toBe(0)
+    await snap(window, "1099x720-conversation-tab-restore")
   } finally {
     await closeForRelaunch(app)
   }

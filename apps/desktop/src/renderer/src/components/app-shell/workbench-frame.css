@@ -104,3 +104,25 @@
     }
   }
 }
+
+/* 正文以阅读列为中心；刻度仍留在视口边缘，不进入滚动内容。 */
+@media (min-width: 900px) and (min-height: 601px) {
+  [data-skin="classic"] [data-shell-canvas][data-chat-module]:not(:has([data-remote-status-strip])) [data-chat-surface="thread"] {
+    [data-thread-reading-column],
+    &:has([data-thread-reading-column]):not(:has([data-testid="permission-dock"])) [data-chat-composer-cluster] {
+      width: 100%;
+      max-width: 46rem;
+      margin-inline: auto;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-skin="classic"] [data-inspector-tab-body]:not([hidden]) {
+    animation: enjoy-inspector-tab-entry 140ms ease-out;
+  }
+}
+
+@keyframes enjoy-inspector-tab-entry {
+  from { opacity: 0; }
+}
