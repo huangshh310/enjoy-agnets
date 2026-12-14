@@ -3,7 +3,7 @@
  * 探索/执行在顶栏；引擎芯片与思考在底栏，窄时按容器宽度藏文案。目标/阶段有内容走上沿轨，空入口仍在溢出菜单。
  * 733 一行（段 A）：行不折行；按容器实测宽选级 L0–L3e（footer-density.ts），级别经 row 的 data 属性下传。
  */
-import { useRef } from "react"
+import { useRef, type ReactNode } from "react"
 import { RiMicLine } from "@remixicon/react"
 import { composerChromeFor } from "@enjoy-agents/ipc-contract"
 import { useCliLoginLoop } from "@renderer/components/ai-chat/agent-picker/cli-login-loop"
@@ -20,11 +20,12 @@ import { FastModeToggle } from "../fast-mode-toggle"
 import { ComposerAttachMenu } from "./composer-attach-menu"
 import { ComposerPreviewToggle } from "./composer-preview-toggle"
 import { ComposerPromptLibraryButton } from "./prompt-library/composer-prompt-library-button"
-import { ComposerOverflowMenu } from "./composer-overflow-menu"
+import { ComposerOverflowMenu, type ComposerOverflowActions } from "./composer-overflow-menu"
 import { SessionMeter } from "../usage/session-meter"
 import type { ComposerProps } from "./composer.types"
 import { formatComposerRemoteFootnote } from "@renderer/components/settings/workspace/parse-remote-label"
 import { displayThinkingLabel } from "../thread/thinking-label"
+import { ModelSwitchChipBadge, ModelSwitchNotice } from "./model-switch/model-switch-feedback"
 import { ModelSwitchFootnoteSlot } from "./model-switch/model-switch-footnote-slot"
 import { ComputerUseChip } from "./computer-use-chip"
 import { PresetDesktopBiasPill } from "./preset-desktop-bias-pill"
@@ -34,6 +35,7 @@ import { FOOTER_GE2_HIDDEN, FOOTER_LEFT_CLIP, FOOTER_LEFT_CLIP_FADE, footerOverf
 import { useFooterDensity } from "./use-footer-density"
 import { footerDotTone, useFooterOptionalChips, type FooterOptionalChips } from "./use-footer-optional-chips"
 import { hostInjectWarns } from "./host-inject/host-inject-view.ts"
+import { ExploreExecuteToggle } from "./explore-execute/explore-execute-toggle"
 import { HostInjectWarnLines } from "./host-inject/host-inject-popover.tsx"
 
 export function ComposerFooter({
@@ -51,7 +53,8 @@ export function ComposerFooter({
   onPickFiles,
   previewOpen = false,
   onPreviewToggle,
-  compactVerticalSlack = false
+  compactVerticalSlack = false,
+  simpleChrome = false
 }: Pick<
   ComposerProps,
   | "composer"
@@ -73,6 +76,7 @@ export function ComposerFooter({
   onPreviewToggle?: () => void
   /** 仅托盘转单行条（slot<108）时收回底栏垂直余量；不改发送尺寸。 */
   compactVerticalSlack?: boolean
+  simpleChrome?: boolean
 }) {
   const { t, locale } = useI18n()
   const thinkingLabel = useChatStore((state) => state.thinkingLabel)
@@ -94,6 +98,8 @@ export function ComposerFooter({
   const rightRef = useRef<HTMLDivElement>(null)
   const contentKey = JSON.stringify([
     locale,
+    simpleChrome,
+    previewOpen,
     runtimeId,
     modelLabel,
     modelId,
@@ -115,21 +121,33 @@ export function ComposerFooter({
   const moved = footerOverflowItems(step)
   const dot = moved.chips ? footerDotTone({ ...optional, view: optional.hostView }) : "none"
   const hasMovedChips = moved.chips && (optional.cu || optional.pb || optional.hi)
-  const movedPreview = moved.preview && Boolean(onPreviewToggle)
+  const movedPreview = (moved.preview || (simpleChrome && !previewOpen)) && Boolean(onPreviewToggle)
+  const movedLibrary = simpleChrome || moved.library
+  const movedMeter = simpleChrome || moved.meter
   const overflowSection =
-    hasMovedChips || moved.meter || moved.library || movedPreview ? (
+    hasMovedChips || movedMeter || movedLibrary || movedPreview ? ({ close, openPreview }: ComposerOverflowActions) => (
       <FooterOverflowSection
         optional={optional}
         chips={hasMovedChips}
-        meter={moved.meter}
-        library={moved.library}
+        meter={movedMeter}
+        library={movedLibrary}
+        extra={simpleChrome ? (
+          <>
+            <ComposerModelChip modelId={modelId} modelLabel={modelLabel} models={models} inlineFeedback={false} onSwitched={close} />
+            <ComposerThinkingChrome modelId={modelId} modelLabel={modelLabel} models={models} />
+          </>
+        ) : null}
         preview={movedPreview}
         previewOpen={previewOpen}
-        onPreviewToggle={onPreviewToggle}
+        onPreviewToggle={onPreviewToggle ? () => {
+          if (simpleChrome && !previewOpen) openPreview()
+          onPreviewToggle()
+        } : undefined}
       />
-    ) : null
+    ) : undefined
   return (
-    <div className="flex min-w-0 flex-col">
+    <div className="relative flex min-w-0 flex-col">
+    {simpleChrome ? <ModelSwitchNotice /> : null}
     {workspaceKind === "ssh" ? (
       <p className="px-3 text-caption-2-regular text-text-secondary">
         {t("settings.workspace.remoteFootnote")}
@@ -141,6 +159,7 @@ export function ComposerFooter({
     <div
       ref={rowRef}
       data-testid="composer-footer-row"
+      data-composer-simple={simpleChrome || undefined}
       data-footer-density={density}
       data-footer-overflow={overflow}
       className={cx(
@@ -160,22 +179,24 @@ export function ComposerFooter({
         className="flex w-max shrink-0 flex-nowrap items-center gap-1.5 [&_[data-session-meter]]:inline-flex [&_[data-session-meter]]:invisible @[36rem]:[&_[data-session-meter]]:visible"
       >
         <ComposerAttachMenu onPickFiles={onPickFiles} />
-        {onPreviewToggle && !moved.preview ? (
+        {simpleChrome ? <ExploreExecuteToggle quiet /> : null}
+        {onPreviewToggle && !movedPreview ? (
           <ComposerPreviewToggle previewOpen={previewOpen} onToggle={onPreviewToggle} />
         ) : null}
-        {moved.library ? null : <ComposerPromptLibraryButton />}
+        {movedLibrary ? null : <ComposerPromptLibraryButton />}
         <AgentPicker
+          quiet={simpleChrome}
           modelId={modelId}
           modelLabel={modelLabel}
           models={models}
           onModelChange={onModelChange}
         />
-        <ComposerModelChip modelId={modelId} modelLabel={modelLabel} models={models} />
-        <ComposerThinkingChrome compact modelId={modelId} modelLabel={modelLabel} models={models} />
+        {simpleChrome ? <ModelSwitchChipBadge /> : <ComposerModelChip modelId={modelId} modelLabel={modelLabel} models={models} />}
+        {simpleChrome ? null : <ComposerThinkingChrome compact modelId={modelId} modelLabel={modelLabel} models={models} />}
         {moved.chips ? null : <ComputerUseChip />}
         {moved.chips ? null : <PresetDesktopBiasPill />}
         {moved.chips ? null : <HostInjectBar />}
-        {moved.meter ? null : <SessionMeter />}
+        {movedMeter ? null : <SessionMeter />}
       </div>
       </div>
       <div ref={rightRef} data-testid="composer-footer-right" className="ml-auto flex shrink-0 flex-nowrap items-center justify-end gap-1">
@@ -210,6 +231,7 @@ export function ComposerFooter({
         ) : null}
         <ComposerOverflowMenu
           overflowSection={overflowSection}
+          compactLabel={simpleChrome}
           dot={dot}
           status={dot === "none" ? "" : overflowStatusText(optional, t)}
         />
@@ -232,6 +254,7 @@ function FooterOverflowSection({
   chips,
   meter,
   library,
+  extra,
   preview,
   previewOpen,
   onPreviewToggle
@@ -240,6 +263,7 @@ function FooterOverflowSection({
   chips: boolean
   meter: boolean
   library: boolean
+  extra?: ReactNode
   preview: boolean
   previewOpen: boolean
   onPreviewToggle?: () => void
@@ -258,8 +282,9 @@ function FooterOverflowSection({
           <HostInjectWarnLines view={optional.hostView} />
         </div>
       ) : null}
-      {meter || library || preview ? (
+      {meter || library || preview || extra ? (
         <div className="flex flex-wrap items-center gap-1.5 [&_[data-session-meter]]:inline-flex">
+          {extra}
           {meter ? <SessionMeter /> : null}
           {library ? <ComposerPromptLibraryButton /> : null}
           {preview && onPreviewToggle ? (

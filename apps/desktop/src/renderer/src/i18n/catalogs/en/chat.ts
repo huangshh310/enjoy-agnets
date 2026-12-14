@@ -321,6 +321,7 @@ export const enChat = {
   importAcpListFailed: "Can't read this engine's local sessions right now.",
   thinkingFollowModelShort: "Think",
   thinkingFollowModelHint: "Thinking comes from the model you pick. Current {model}.",
+  composerMore: "More composer options",
   composerOverflow: "Session goal & recap",
   appsnapPick: "Pick a window",
   composerOverflowHint: "Sent to the assistant on the next run, not shown in the chat bubble.",

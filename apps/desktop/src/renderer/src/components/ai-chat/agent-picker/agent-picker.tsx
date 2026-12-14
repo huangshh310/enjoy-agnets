@@ -10,13 +10,15 @@ export function AgentPicker({
   modelId,
   modelLabel,
   models,
-  onModelChange
+  onModelChange,
+  quiet = false
 }: {
   modelId: string
   modelLabel: string
   models: ModelOption[]
+  quiet?: boolean
   onModelChange: (model: ModelOption) => void
 }) {
   const model = useAgentPicker(modelId, modelLabel, models)
-  return <AgentPickerView {...model} onModelChange={onModelChange} />
+  return <AgentPickerView {...model} onModelChange={onModelChange} quiet={quiet} />
 }

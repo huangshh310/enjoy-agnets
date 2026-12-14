@@ -1,5 +1,5 @@
 /**
- * Composer 顶栏：左探索|执行模式分段。
+ * Composer 默认顶栏：左探索|执行模式分段。宽窗 Classic 空闲时由底栏承载。
  * 模型选择与思考小档已下沉至底栏，对齐主流 AI IDE（Cursor / Windsurf / Claude）操作流。
  */
 import { ExploreExecuteToggle } from "./explore-execute/explore-execute-toggle"
