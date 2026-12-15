@@ -70,6 +70,8 @@ export type TrayApprovalClipInput = {
   stripApplied: boolean
   /** 条带已由别的路（#224 slot / K12 squeeze）画着：此时 footer 越线转条也帮不上，且量不到转条前簇高 → 不进入。 */
   stripHeldElsewhere?: boolean
+  /** Strip layout is still animating; gather measurements, but do not release by geometry yet. */
+  layoutTransitionActive?: boolean
 }
 
 function finite(n: number | null | undefined): n is number {
@@ -121,6 +123,9 @@ export function nextTrayApprovalClip(prev: TrayApprovalClip, m: TrayApprovalClip
 
   // R3：地板 / 长回量不可用 → 只等 footer 消失。
   if (!finite(m.floorPx) || !finite(m.clipH) || next.regrowUnknown || next.regrowPx == null || next.latchPending) return next
+  // A transient gain during the strip transition can otherwise release, reclip,
+  // and arm the latch even when the final compact tray fits.
+  if (m.layoutTransitionActive) return next
   // R4：闩住时外壳须再长 ≥ 8。
   if (next.blockedBelowPx != null && m.clipH < next.blockedBelowPx + APPROVAL_CLIP_RELEASE_PX) return next
   // R1：外壳高 − max(地板, 内容需求) ≥ 长回量 + 8。

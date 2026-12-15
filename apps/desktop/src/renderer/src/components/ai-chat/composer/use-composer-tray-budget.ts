@@ -14,8 +14,7 @@ import {
   squeezeHandoverOnRelease,
   TRAY_APPROVAL_CLIP_OFF,
   trayStripFromPaths,
-  type TrayApprovalClip,
-  type TrayApprovalClipInput
+  type TrayApprovalClip
 } from "./composer-tray-approval-clip.ts"
 import { listComposerAssets, subscribeComposerAssets } from "@renderer/hooks/composer-assets"
 import { useChatStore } from "@renderer/stores/chat-store"
@@ -52,6 +51,17 @@ function visibleBottom(el: Element | null): number | null {
   if (!el) return null
   const box = el.getBoundingClientRect()
   return box.height > 0 ? box.bottom : null
+}
+
+const layoutTransitionProperty = /^(padding|margin|(?:min-|max-)?height|row-gap)(?:-|$)/
+
+function isLayoutTransitionActive(el: Element | null): boolean {
+  return el?.getAnimations().some((animation) =>
+    "transitionProperty" in animation &&
+    typeof animation.transitionProperty === "string" &&
+    layoutTransitionProperty.test(animation.transitionProperty) &&
+    (animation.pending || animation.playState === "running")
+  ) ?? false
 }
 
 export function useComposerTrayBudget(args: {
@@ -141,7 +151,7 @@ export function useComposerTrayBudget(args: {
             ? footerBox.bottom - conv.getBoundingClientRect().top - slackOf(conv.querySelector(":scope > [data-thread-root]")) - slackOf(footer?.parentElement)
             : null
         const before = clipRef.current
-        const measurement: TrayApprovalClipInput = {
+        clipRef.current = nextTrayApprovalClip(before, {
           footerBottom: visibleBottom(footer),
           clipBottom: clipBox && clipBox.height > 0 ? clipBox.bottom : null,
           clipH: clipBox && clipBox.height > 0 ? clipBox.height : null,
@@ -150,23 +160,12 @@ export function useComposerTrayBudget(args: {
           clusterPx: shell ? shell.getBoundingClientRect().height : null,
           attachCount,
           stripApplied: prev.strip,
-          stripHeldElsewhere: prev.strip && !before.on
-        }
-        clipRef.current = nextTrayApprovalClip(before, measurement)
-        // Temporary draft-only instrumentation. A single native test enables this
-        // bounded in-page probe before resize; strip it before review/merge.
-        const probe = (globalThis as typeof globalThis & {
-          __enjoyE2EApprovalBudget?: Array<{
-            at: number; width: number; height: number; sync: boolean
-            measurement: TrayApprovalClipInput; before: TrayApprovalClip; after: TrayApprovalClip
-          }>
-        }).__enjoyE2EApprovalBudget
-        if (probe && probe.length < 120) {
-          probe.push({
-            at: performance.now(), width: window.innerWidth, height: window.innerHeight, sync,
-            measurement, before, after: clipRef.current
-          })
-        }
+          stripHeldElsewhere: prev.strip && !before.on,
+          layoutTransitionActive: before.on && prev.strip && (
+            isLayoutTransitionActive(form.querySelector("[data-composer-shell]")) ||
+            isLayoutTransitionActive(args.trayRef.current)
+          )
+        })
         // 审批消失（非几何释放）且条带已画：同一帧按释放后的布局代 K12 判一次，放不下就以 K12 态接手（不先画 108 再挤回）。
         if (before.on && !clipRef.current.on && !clipRef.current.releasedByGeometry && prev.strip && !squeezeRef.current.on && shell) {
           const handover = squeezeHandoverOnRelease({
@@ -230,6 +229,15 @@ export function useComposerTrayBudget(args: {
     }) : null
     if (conv) queueMountObserver?.observe(conv, { childList: true })
 
+    // The last transition tick can round to an already-observed size; explicitly
+    // remeasure on completion/cancellation so a safe geometry release is not missed.
+    const cluster = form?.parentElement
+    const composerShell = form?.querySelector("[data-composer-shell]")
+    const onLayoutTransition = (event: TransitionEvent) => {
+      if ((event.target === tray || event.target === composerShell) && layoutTransitionProperty.test(event.propertyName)) syncMeasure()
+    }
+    cluster?.addEventListener("transitionend", onLayoutTransition)
+    cluster?.addEventListener("transitioncancel", onLayoutTransition)
     window.addEventListener("resize", syncMeasure)
     const unsubscribe = subscribeComposerAssets((items) => {
       if (items.length === attachCount) return
@@ -240,6 +248,8 @@ export function useComposerTrayBudget(args: {
     return () => {
       queueMountObserver?.disconnect()
       observer?.disconnect()
+      cluster?.removeEventListener("transitionend", onLayoutTransition)
+      cluster?.removeEventListener("transitioncancel", onLayoutTransition)
       window.removeEventListener("resize", syncMeasure)
       unsubscribe()
     }
