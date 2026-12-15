@@ -260,7 +260,8 @@ test("命令状态忠实于审批和执行结果，不把未执行或未完成�
     { state: "output-available", result: { decision: "cancelled" } },
     { state: "output-available", result: { exitCode: 0 } },
     { state: "output-available", result: { exitCode: 1 } },
-    { state: "output-error", errorText: "Tool invocation failed" }
+    { state: "output-error", errorText: "Tool invocation failed" },
+    { state: "output-error", errorText: "No result received." }
   ] as const
   const rows = calls.map((call, i) => collectRunLedger({
     id: "turn",
@@ -268,6 +269,8 @@ test("命令状态忠实于审批和执行结果，不把未执行或未完成�
   })[0])
   assert.deepEqual(rows.map((row) => row?.commandOutcome), [
     "awaiting-result", "awaiting-result", "awaiting-approval", "not-executed",
-    "not-executed", "not-executed", "succeeded", "failed", "failed"
+    "not-executed", "not-executed", "succeeded", "failed", "failed", "awaiting-result"
   ])
+  assert.equal(rows.at(-1)?.failed, false)
+  assert.equal(rows.at(-1)?.output, undefined)
 })

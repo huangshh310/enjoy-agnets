@@ -13,6 +13,7 @@ import {
   isTodoWriteName
 } from "../thread/thinking/agent-step-kind.ts"
 import { extractCommandString, extractShellCommand, extractToolPath } from "../thread/thinking/extract-step-fields.ts"
+import { LEDGER_ERROR_NO_RESULT_KEY, ledgerErrorCopyKey } from "./ledger-error-copy.ts"
 import { desktopActFailureKind } from "../thread/desktop-act-failed-copy.ts"
 import type { CommandOutcome, LedgerGroupKind, RunLedgerEntry, RunLedgerKind } from "./run-ledger.types"
 
@@ -92,12 +93,17 @@ function commandEntry(
     commandOutcome: outcome,
     output: outcome === "succeeded" || outcome === "failed" ? readCommandOutput(tool.result) : undefined,
     sourceChipId: path ? `file:${path}` : undefined,
-    failed
+    failed: outcome === "failed"
   }
 }
 
 function commandOutcome(tool: ThreadToolCall, failed: boolean): CommandOutcome {
   if (isToolNotExecuted(tool)) return "not-executed"
+  // Historical hydration closes an unfinished command with a sentinel, not an exit result.
+  if (
+    tool.state === "output-error" && tool.result == null &&
+    ledgerErrorCopyKey(tool.errorText ?? "") === LEDGER_ERROR_NO_RESULT_KEY
+  ) return "awaiting-result"
   if (failed) return "failed"
   if (tool.state === "output-available") return "succeeded"
   if (tool.state === "approval-requested") return "awaiting-approval"
