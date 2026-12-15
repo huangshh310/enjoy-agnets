@@ -106,7 +106,7 @@ function makeWorkspace(withGit: boolean): string {
   return ws
 }
 
-async function launch(lang: Lang, workspace: string) {
+async function launch(lang: Lang, workspace: string, nativeWindow = false) {
   const app = await relaunchElectron({
     ...process.env,
     ENJOY_E2E_STUB: "1",
@@ -116,7 +116,7 @@ async function launch(lang: Lang, workspace: string) {
     ENJOY_E2E_USERDATA: mkdtempSync(join(tmpdir(), "enjoy-e2e-rwd-ud-"))
   })
   const page = await firstWindow(app)
-  await page.setViewportSize({ width: 1440, height: 900 })
+  if (!nativeWindow) await page.setViewportSize({ width: 1440, height: 900 })
   return { app, page }
 }
 
@@ -256,6 +256,64 @@ async function expectFirstStep(page: Page, dialog: Locator, lang: Lang, tag: str
   await expect(dialog.getByTestId("rewind-restore-files-checkbox")).not.toBeChecked()
   await expectFooter(page, dialog, tag, c.gitButtons, ["outline", "default"])
 }
+
+test("中文 Git 回退：原生窗口缩放保留确认弹窗及键盘焦点", async () => {
+  test.setTimeout(90_000)
+  const ws = makeWorkspace(true)
+  // 真实 Electron 内容尺寸；E2E 窗口的最小尺寸低于发行版。
+  const { app, page } = await launch("zh", ws, true)
+  try {
+    const native = await app.browserWindow(page)
+    async function resize(width: number, height: number) {
+      await native.evaluate((win, size) => {
+        if (win.isMaximized()) win.unmaximize()
+        win.setContentSize(size.width, size.height)
+      }, { width, height })
+      await expect.poll(() => native.evaluate((win) => win.getContentSize())).toEqual([width, height])
+      await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([width, height])
+    }
+    await resize(1320, 810)
+    await writeTurn(page)
+    const turns = await page.getByTestId("user-bubble").count()
+    const dialog = await openDialog(page, "zh")
+    const modal = page.getByTestId("rewind-dialog")
+    const footer = modal.locator('[data-slot="dialog-footer"] button')
+    async function checkAcrossResizes(kind: string, labels: readonly string[]) {
+      await modal.getByTestId("rewind-cancel").focus()
+      for (let cycle = 0; cycle < 3; cycle++) {
+        for (const [width, height] of [[733, 480], [1320, 810]] as const) {
+          await resize(width, height)
+          await expect(modal).toHaveAttribute("data-state-kind", kind)
+          await expect(dialog).toBeVisible()
+          await expect(footer).toHaveText([...labels])
+          await expect(modal.getByTestId("rewind-cancel")).toBeFocused()
+          for (const el of await footer.all()) {
+            const box = await el.boundingBox()
+            expect(box).not.toBeNull()
+            expect(box!.x).toBeGreaterThanOrEqual(0)
+            expect(box!.y).toBeGreaterThanOrEqual(0)
+            expect(box!.x + box!.width).toBeLessThanOrEqual(width)
+            expect(box!.y + box!.height).toBeLessThanOrEqual(height)
+          }
+        }
+      }
+    }
+    await checkAcrossResizes("confirm", COPY.zh.gitButtons)
+    await overrideRestore(app, { ok: false, code: "CHECKPOINT_CONFIRM_REQUIRED", untrackedToDelete: [] })
+    await confirmWithFiles(dialog, "zh")
+    await expect(modal).toHaveAttribute("data-state-kind", "untracked")
+    await checkAcrossResizes("untracked", COPY.zh.untrackedButtons)
+    await page.keyboard.press("Escape")
+    await expect(modal).toHaveCount(0)
+    await expect(page.getByTestId("user-bubble")).toHaveCount(turns)
+    expect(existsSync(stubPath(ws))).toBe(true)
+    await openDialog(page, "zh")
+    await expect(modal).toHaveAttribute("data-state-kind", "confirm")
+    await expect(modal.getByTestId("rewind-restore-files-checkbox")).not.toBeChecked()
+  } finally {
+    await closeForRelaunch(app)
+  }
+})
 
 for (const lang of ["zh", "en"] as const) {
   const c = COPY[lang]
