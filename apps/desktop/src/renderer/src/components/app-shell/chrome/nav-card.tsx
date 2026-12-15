@@ -7,6 +7,7 @@ import { useRouterState } from "@tanstack/react-router"
 import { useT } from "@renderer/i18n"
 import { APP_REGION_NO_DRAG_STYLE } from "@renderer/lib/app-region"
 import { useChatStore } from "@renderer/stores/chat-store"
+import { useThemeSkin } from "@renderer/hooks/use-theme-skin"
 import type { AppModuleId } from "../app-shell.types"
 import { NAV_CARD_COLLAPSED_PX, NAV_CARD_EXPANDED_PX } from "../constants"
 import { ActivityBar } from "./activity-bar"
@@ -27,6 +28,7 @@ export function NavCard({
 }) {
   const t = useT()
   const collapsed = useChatStore((state) => state.sidebarCollapsed)
+  const bareRail = useThemeSkin() === "classic" && collapsed
   const overlay = useChatStore((state) => sidebarOverlay(state.sidebarCollapseState))
   const setCollapsed = useChatStore((state) => state.setSidebarCollapsed)
   const dismissOverlay = useChatStore((state) => state.dismissSidebarOverlay)
@@ -128,7 +130,11 @@ export function NavCard({
       className={
         overlay
           ? "absolute inset-y-0 left-0 z-50 flex shrink-0 overflow-hidden rounded-3xl border border-border-button-white bg-background-secondary-default shadow-card"
-          : "flex h-full shrink-0 overflow-hidden rounded-3xl border border-border-button-white bg-background-secondary-default shadow-sidebar transition-[width] duration-300 ease-in-out"
+          // Software compositing gives any rounded-3xl aside an opaque fallback. A
+          // bare activity rail is not a card and must not opt into that material.
+          : bareRail
+            ? "flex h-full shrink-0 overflow-hidden transition-[width] duration-300 ease-in-out"
+            : "flex h-full shrink-0 overflow-hidden rounded-3xl border border-border-button-white bg-background-secondary-default shadow-sidebar transition-[width] duration-300 ease-in-out"
       }
     >
       <ActivityBar

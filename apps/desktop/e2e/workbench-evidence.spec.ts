@@ -647,6 +647,7 @@ test("项目首页不把空会话当历史，起草进入新会话而不发送",
     const homeButton = collapsedNav.getByTestId("rail-home")
     const railShots: Awaited<ReturnType<typeof capture>>[] = []
     await expect(collapsedNav).toHaveAttribute("data-collapsed", "true")
+    await expect(collapsedNav).not.toHaveClass(/\brounded-3xl\b/)
     for (const theme of ["light", "dark"] as const) {
       await forceTheme(page, theme)
       await expect(collapsedNav).toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
