@@ -14,7 +14,8 @@ import {
   squeezeHandoverOnRelease,
   TRAY_APPROVAL_CLIP_OFF,
   trayStripFromPaths,
-  type TrayApprovalClip
+  type TrayApprovalClip,
+  type TrayApprovalClipInput
 } from "./composer-tray-approval-clip.ts"
 import { listComposerAssets, subscribeComposerAssets } from "@renderer/hooks/composer-assets"
 import { useChatStore } from "@renderer/stores/chat-store"
@@ -140,7 +141,7 @@ export function useComposerTrayBudget(args: {
             ? footerBox.bottom - conv.getBoundingClientRect().top - slackOf(conv.querySelector(":scope > [data-thread-root]")) - slackOf(footer?.parentElement)
             : null
         const before = clipRef.current
-        clipRef.current = nextTrayApprovalClip(before, {
+        const measurement: TrayApprovalClipInput = {
           footerBottom: visibleBottom(footer),
           clipBottom: clipBox && clipBox.height > 0 ? clipBox.bottom : null,
           clipH: clipBox && clipBox.height > 0 ? clipBox.height : null,
@@ -150,7 +151,22 @@ export function useComposerTrayBudget(args: {
           attachCount,
           stripApplied: prev.strip,
           stripHeldElsewhere: prev.strip && !before.on
-        })
+        }
+        clipRef.current = nextTrayApprovalClip(before, measurement)
+        // Temporary draft-only instrumentation. A single native test enables this
+        // bounded in-page probe before resize; strip it before review/merge.
+        const probe = (globalThis as typeof globalThis & {
+          __enjoyE2EApprovalBudget?: Array<{
+            at: number; width: number; height: number; sync: boolean
+            measurement: TrayApprovalClipInput; before: TrayApprovalClip; after: TrayApprovalClip
+          }>
+        }).__enjoyE2EApprovalBudget
+        if (probe && probe.length < 120) {
+          probe.push({
+            at: performance.now(), width: window.innerWidth, height: window.innerHeight, sync,
+            measurement, before, after: clipRef.current
+          })
+        }
         // 审批消失（非几何释放）且条带已画：同一帧按释放后的布局代 K12 判一次，放不下就以 K12 态接手（不先画 108 再挤回）。
         if (before.on && !clipRef.current.on && !clipRef.current.releasedByGeometry && prev.strip && !squeezeRef.current.on && shell) {
           const handover = squeezeHandoverOnRelease({

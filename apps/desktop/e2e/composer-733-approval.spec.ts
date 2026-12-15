@@ -526,13 +526,19 @@ for (const [lang, count, cu] of CELLS) {
       // A transient clip can leave the tray in strip after the window has settled.
       // Keep the original compact assertion, but record the actual path into this state.
       const diagnoseCompactEntry = lang === "en" && count === 0 && !cu
-      if (diagnoseCompactEntry) await startFrames(page)
+      if (diagnoseCompactEntry) {
+        await startFrames(page)
+        await page.evaluate(() => { (globalThis as any).__enjoyE2EApprovalBudget = [] })
+      }
       await resize(page, 733, 480)
       if (diagnoseCompactEntry) {
         const entry = await page.evaluate(() => {
           const s = (globalThis as any).__apclipFrames
           s.dispose()
-          return { frames: s.frames, unrendered: s.unrendered }
+          const g = globalThis as any
+          const decisions = g.__enjoyE2EApprovalBudget
+          delete g.__enjoyE2EApprovalBudget
+          return { frames: s.frames, unrendered: s.unrendered, decisions }
         })
         await info.attach("en-q0-first-resize-frames", {
           body: JSON.stringify(entry), contentType: "application/json"
