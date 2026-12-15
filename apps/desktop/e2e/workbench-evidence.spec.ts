@@ -700,3 +700,79 @@ test("项目首页待办只导航到原待审批，不替用户决定", async ()
     rmSync(workspace, { recursive: true, force: true })
   }
 })
+
+test("本轮账本按真实命令状态显示，输出可用键盘开合", async () => {
+  test.setTimeout(90_000)
+  const root = mkdtempSync(join(tmpdir(), "enjoy-command-ledger-"))
+  const profile = join(root, "profile")
+  const workspace = join(root, "Orbit Studio")
+  mkdirSync(profile)
+  mkdirSync(workspace)
+  const app = await relaunchElectron({
+    ...process.env,
+    ENJOY_E2E_STUB: "1",
+    ENJOY_E2E_CHAT_READY: "key",
+    ENJOY_E2E_LANG: "zh",
+    ENJOY_E2E_LEDGER: "1",
+    ENJOY_E2E_USERDATA: profile,
+    ENJOY_DEV_USERDATA: "",
+    ENJOY_E2E_WORKSPACE: workspace
+  })
+  try {
+    const page = await firstWindow(app)
+    await page.setViewportSize({ width: 1100, height: 720 })
+    await forceTheme(page, "light")
+    const chat = page.getByTestId("sidebar-session-row").filter({ hasText: "本轮账本" }).first()
+    await chat.getByRole("button").first().click()
+    const toggle = page.getByTestId("run-ledger-toggle")
+    await expect(toggle).toBeVisible()
+    await toggle.click()
+    const rail = page.getByTestId("run-ledger-rail")
+    const commands = rail.locator('[data-testid="run-ledger-group"][data-kind="command"]')
+    await expect(rail.getByText("1 个失败", { exact: true })).toBeVisible()
+    await commands.getByRole("button").click()
+    const allRows = commands.getByTestId("run-ledger-row")
+    await expect(allRows).toHaveCount(6)
+    for (const status of ["待审批", "未返回结果", "未执行"]) {
+      const row = allRows.filter({ has: page.getByText(status, { exact: true }) })
+      await expect(row).toHaveCount(1)
+      await expect(row).toBeVisible()
+      await expect(row).not.toHaveAttribute("aria-expanded", /.+/)
+      expect(await row.evaluate((el) => el.tagName)).toBe("DIV")
+    }
+
+    const confirmed = commands.getByRole("button", { name: /通过/ }).first()
+    const failure = commands.getByRole("button", { name: /失败/ })
+    await expect(confirmed).toHaveAttribute("aria-expanded", "false")
+    await confirmed.focus()
+    await page.keyboard.press("Enter")
+    await expect(confirmed).toHaveAttribute("aria-expanded", "true")
+    await expect(commands.getByTestId("run-ledger-command-output")).toHaveText("tsc ok")
+    await page.keyboard.press("Space")
+    await expect(confirmed).toHaveAttribute("aria-expanded", "false")
+    await expect(confirmed).toBeFocused()
+    await expect(commands.getByTestId("run-ledger-command-output")).toHaveCount(0)
+
+    await failure.focus()
+    await page.keyboard.press("Space")
+    await expect(commands.getByTestId("run-ledger-command-output")).toHaveText("failed")
+    expect(await rail.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+    if (process.env.ENJOY_E2E_WORKBENCH_EVIDENCE === "1") {
+      mkdirSync(output, { recursive: true })
+      const shot = await capture(page, wide, "command-ledger")
+      writeFileSync(join(output, "command-ledger-manifest.json"), JSON.stringify({
+        checkout: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
+        platform: process.platform,
+        shots: [shot]
+      }, null, 2) + "\n")
+    }
+    await rail.getByRole("button", { name: "关闭账本" }).click()
+    await expect(toggle).toBeFocused()
+    await expect(rail).toHaveCount(0)
+    await page.setViewportSize({ width: 733, height: 480 })
+    await expect(toggle).toBeHidden()
+  } finally {
+    await closeForRelaunch(app)
+    rmSync(root, { recursive: true, force: true })
+  }
+})

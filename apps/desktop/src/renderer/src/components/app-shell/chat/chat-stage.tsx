@@ -7,7 +7,7 @@
 import { QueuedFollowups } from "@renderer/components/ai-chat/thread/queued-followups"
 import { DockRuntimeHint } from "@renderer/components/ai-chat/thread/dock-runtime-hint"
 import { sessionScopedCount, useSessionChanges } from "@renderer/hooks/session-changes"
-import { useEffect, useLayoutEffect, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useRouterState } from "@tanstack/react-router"
 import { cx } from "@/utils/cx"
 import { isComposerRailNotice } from "@renderer/components/ai-chat/composer/runtime-interact/composer-previous-preparing-rail"
@@ -177,6 +177,7 @@ function ChatThreadBody(props: {
   // 空会话上段挂了红卡 / 提示卡：下段 pills 区不再与上段平分剩余高度，让问候标题留在可视区（luna main-155 patrol-21/22/51）。
   const emptyHasBanner = Boolean((error && !isComposerRailNotice(error)) || notice)
   const [ledgerOpen, setLedgerOpen] = useState(false)
+  const ledgerToggleRef = useRef<HTMLButtonElement>(null)
   const [environmentOpen, setEnvironmentOpen] = useState(false)
   const findOpen = useThreadFindOpen()
   const pathname = useRouterState({ select: (state) => state.location.pathname })
@@ -206,6 +207,7 @@ function ChatThreadBody(props: {
         onToggleRightPane={props.onToggleRightPane}
         hasLedger={hasLedger}
         ledgerOpen={ledgerOpen}
+        ledgerToggleRef={ledgerToggleRef}
         onToggleLedger={() => {
           setLedgerOpen((open) => {
             const next = !open
@@ -294,7 +296,10 @@ function ChatThreadBody(props: {
               <PermissionDock />
             </div>
             <EnvironmentPanel open={environmentOpen} />
-            <RunLedgerRail open={ledgerOpen} onClose={() => setLedgerOpen(false)} />
+            <RunLedgerRail open={ledgerOpen} onClose={() => {
+              setLedgerOpen(false)
+              ledgerToggleRef.current?.focus()
+            }} />
             <SourcesSheetHost />
           </div>
         )}

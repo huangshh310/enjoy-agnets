@@ -1,7 +1,8 @@
 /**
  * 账本一行：文件名 + 类型标；命令是 $ 摘要。组头已经标明读/改，行上不再重复动词。
  */
-import { useState } from "react"
+import { useId, useState } from "react"
+import { RiArrowDownSLine, RiCheckboxCircleLine, RiErrorWarningLine, RiForbidLine, RiShieldLine, RiTerminalBoxLine, RiTimeLine } from "@remixicon/react"
 import { cx } from "@/utils/cx"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useT } from "@renderer/i18n"
@@ -23,7 +24,7 @@ export function RunLedgerRow({
 }) {
   if (entry.kind === "usage") return <UsageRow entry={entry} />
   if (entry.kind === "command") {
-    return <CommandRow entry={entry} selected={selected === true} onOpen={onOpen} />
+    return <CommandRow entry={entry} selected={selected === true} />
   }
   return <FileRow entry={entry} selected={selected === true} onOpen={onOpen} />
 }
@@ -72,46 +73,62 @@ function FileRow({
   )
 }
 
-function CommandRow({
-  entry,
-  selected,
-  onOpen
-}: {
-  entry: RunLedgerEntry
-  selected: boolean
-  onOpen: (entry: RunLedgerEntry) => void
-}) {
+function CommandRow({ entry, selected }: { entry: RunLedgerEntry; selected: boolean }) {
   const t = useT()
   const [expanded, setExpanded] = useState(false)
-  const opens = ledgerOpensSources(entry)
-  const outcome = entry.failed ? t("sessionOps.ledgerCommandFail") : t("sessionOps.ledgerCommandOk")
+  const outputId = useId()
+  const commandOutcome = entry.commandOutcome ?? "awaiting-result"
+  const commandStatus = {
+    "awaiting-approval": [RiShieldLine, "sessionOps.ledgerCommandApproval"],
+    "awaiting-result": [RiTimeLine, "sessionOps.ledgerCommandPending"],
+    "not-executed": [RiForbidLine, "sessionOps.ledgerCommandNotExecuted"],
+    succeeded: [RiCheckboxCircleLine, "sessionOps.ledgerCommandOk"],
+    failed: [RiErrorWarningLine, "sessionOps.ledgerCommandFail"]
+  } as const
+  const [StatusIcon, outcomeKey] = commandStatus[commandOutcome]
+  const outcome = t(outcomeKey)
+  const output = entry.output?.trim() ? entry.output : undefined
+  const rowClass = "flex min-h-8 w-full min-w-0 items-center gap-2 px-3 py-1.5 text-left"
+  const summary = (
+    <>
+      <RiTerminalBoxLine className="size-3.5 shrink-0 text-text-tertiary" aria-hidden />
+      <span className="min-w-0 flex-1 truncate font-mono text-caption-1-regular text-text-primary" title={entry.title}>
+        {entry.title}
+      </span>
+      <span className={cx(
+        "flex shrink-0 items-center gap-1 whitespace-nowrap text-caption-2-regular",
+        commandOutcome === "failed" ? "text-status-yellow-text" : "text-text-secondary"
+      )}>
+        <StatusIcon className="size-3.5 shrink-0" aria-hidden />
+        {outcome}
+      </span>
+    </>
+  )
+
+  if (!output) {
+    return (
+      <div data-testid="run-ledger-row" data-kind="command" className={cx(rowClass, selected && "bg-background-secondary-default")}>
+        {summary}
+      </div>
+    )
+  }
+
   return (
-    <div className={cx(selected && "bg-accent-50")}>
+    <div className={cx(selected && "bg-background-secondary-default")}>
       <Tooltip>
         <TooltipTrigger asChild>
-      <button
-        type="button"
-        data-testid="run-ledger-row"
-        data-kind="command"
-        onClick={() => {
-          if (entry.output) setExpanded((open) => !open)
-          if (opens) onOpen(entry)
-        }}
-        className="flex w-full items-center gap-1.5 px-3 py-1.5 text-left outline-none hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
-      >
-        <span className="shrink-0 font-mono text-caption-2-regular text-text-tertiary">$</span>
-        <span className="min-w-0 flex-1 truncate font-mono text-caption-1-regular text-text-primary">
-          {entry.title}
-        </span>
-        <span
-          className={cx(
-            "shrink-0 text-caption-2-regular",
-            entry.failed ? "text-status-yellow-text" : "text-state-success-text"
-          )}
-        >
-          {outcome}
-        </span>
-      </button>
+          <button
+            type="button"
+            data-testid="run-ledger-row"
+            data-kind="command"
+            aria-expanded={expanded}
+            aria-controls={outputId}
+            onClick={() => setExpanded((open) => !open)}
+            className={cx(rowClass, "cursor-pointer outline-none hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus-ring")}
+          >
+            {summary}
+            <RiArrowDownSLine className={cx("size-4 shrink-0 text-text-tertiary", expanded && "rotate-180")} aria-hidden />
+          </button>
         </TooltipTrigger>
         <TooltipContent
           side="left"
@@ -120,14 +137,16 @@ function CommandRow({
           {entry.title}
         </TooltipContent>
       </Tooltip>
-      {expanded && entry.output ? (
-        <pre
-          data-testid="run-ledger-command-output"
-          className="mx-3 mb-1.5 max-h-28 overflow-auto whitespace-pre-wrap break-all rounded-md bg-background-secondary-default px-2 py-1 font-mono text-caption-2-regular text-text-tertiary"
-        >
-          {entry.output}
-        </pre>
-      ) : null}
+      <div id={outputId} hidden={!expanded}>
+        {expanded ? (
+          <pre
+            data-testid="run-ledger-command-output"
+            className="mx-3 mb-1.5 max-h-32 overflow-auto whitespace-pre-wrap break-all rounded-md bg-background-secondary-default px-2 py-1 font-mono text-caption-2-regular text-text-secondary"
+          >
+            {output}
+          </pre>
+        ) : null}
+      </div>
     </div>
   )
 }

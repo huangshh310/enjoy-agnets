@@ -1,7 +1,7 @@
 /**
  * Chat 工作台顶栏：同一行放项目、会话导航和操作。
  */
-import { useLayoutEffect, useRef, useState } from "react"
+import { useLayoutEffect, useRef, useState, type RefObject } from "react"
 import { createPortal } from "react-dom"
 import { useRouterState } from "@tanstack/react-router"
 import { RiDashboard3Line, RiFileList3Line, RiFolder6Line, RiLayoutRight2Line, RiArrowRightSLine } from "@remixicon/react"
@@ -69,6 +69,7 @@ export function ChatStageHeader({
   hasLedger,
   ledgerOpen,
   onToggleLedger,
+  ledgerToggleRef,
   environmentOpen,
   onToggleEnvironment
 }: {
@@ -80,6 +81,7 @@ export function ChatStageHeader({
   hasLedger?: boolean
   ledgerOpen?: boolean
   onToggleLedger?: () => void
+  ledgerToggleRef?: RefObject<HTMLButtonElement | null>
   environmentOpen?: boolean
   onToggleEnvironment?: () => void
 }) {
@@ -178,12 +180,14 @@ export function ChatStageHeader({
         {hasLedger && onToggleLedger ? (
           <button
             type="button"
+            ref={ledgerToggleRef}
             data-testid="run-ledger-toggle"
+            aria-label={t("sessionOps.ledgerTitle")}
             onClick={onToggleLedger}
             title={ledgerOpen ? t("chat.collapsePane") : t("sessionOps.ledgerTitle")}
             aria-pressed={ledgerOpen}
             className={cx(
-              "flex h-7 max-w-36 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-caption-2-medium transition-colors cursor-pointer",
+              "hidden h-7 max-w-36 items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 text-caption-2-medium transition-colors cursor-pointer min-[1100px]:flex",
               ledgerOpen
                 ? "border-border-button-default bg-background-secondary-default text-text-primary shadow-2xs"
                 : "border-transparent text-text-secondary hover:bg-background-secondary-hover hover:text-text-primary"

@@ -12,6 +12,8 @@ export const LEDGER_GROUPS = ["read", "edit", "command", "error"] as const
 
 export type LedgerGroupKind = (typeof LEDGER_GROUPS)[number]
 
+export type CommandOutcome = "awaiting-approval" | "awaiting-result" | "not-executed" | "succeeded" | "failed"
+
 export type RunLedgerEntry = {
   id: string
   kind: RunLedgerKind
@@ -31,6 +33,7 @@ export type RunLedgerEntry = {
   /** 对应本轮来源芯片，没有则只开展示账本详情。 */
   sourceChipId?: string
   failed?: boolean
+  commandOutcome?: CommandOutcome
   /** 已有耗时才写；没有就不编造。 */
   durationMs?: number
   /** COST-P3：用量行花费；没有就不画花费位。 */

@@ -44,6 +44,25 @@ export function ledgerFixtureTools(): ThreadToolCall[] {
       result: { exitCode: 1, stderr: "failed" }
     },
     {
+      id: "ledger_shell_denied",
+      name: "bash",
+      state: "output-denied",
+      args: { command: "echo fixture-denied" },
+      result: { decision: "deny", text: "This is a decision note, not command output" }
+    },
+    {
+      id: "ledger_shell_approval",
+      name: "bash",
+      state: "approval-requested",
+      args: { command: "echo fixture-approval" }
+    },
+    {
+      id: "ledger_shell_pending",
+      name: "bash",
+      state: "input-available",
+      args: { command: "echo fixture-pending" }
+    },
+    {
       id: "ledger_read_rail",
       name: "read_file",
       state: "output-available",

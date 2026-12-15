@@ -14,7 +14,7 @@ import {
 } from "../thread/thinking/agent-step-kind.ts"
 import { extractCommandString, extractShellCommand, extractToolPath } from "../thread/thinking/extract-step-fields.ts"
 import { desktopActFailureKind } from "../thread/desktop-act-failed-copy.ts"
-import type { LedgerGroupKind, RunLedgerEntry, RunLedgerKind } from "./run-ledger.types"
+import type { CommandOutcome, LedgerGroupKind, RunLedgerEntry, RunLedgerKind } from "./run-ledger.types"
 
 const FILE_SOURCE_NAMES =
   /^(read_file|read|open_file|glob|grep|repo_outline|list_dir|write_file|write|edit_file|edit|apply_patch|str_replace)$/
@@ -80,6 +80,7 @@ function commandEntry(
   path: string,
   fileName?: string
 ): RunLedgerEntry {
+  const outcome = commandOutcome(tool, failed)
   return {
     id: `ledger:${tool.id}`,
     kind: "command",
@@ -88,10 +89,19 @@ function commandEntry(
     fileName,
     path: path || undefined,
     pathHint: path ? pathHint(path) : undefined,
-    output: readCommandOutput(tool.result),
+    commandOutcome: outcome,
+    output: outcome === "succeeded" || outcome === "failed" ? readCommandOutput(tool.result) : undefined,
     sourceChipId: path ? `file:${path}` : undefined,
     failed
   }
+}
+
+function commandOutcome(tool: ThreadToolCall, failed: boolean): CommandOutcome {
+  if (isToolNotExecuted(tool)) return "not-executed"
+  if (failed) return "failed"
+  if (tool.state === "output-available") return "succeeded"
+  if (tool.state === "approval-requested") return "awaiting-approval"
+  return "awaiting-result"
 }
 
 function isCommandLike(name: string, shell?: string): boolean {

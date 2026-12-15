@@ -249,3 +249,25 @@ test("estimatedCost 进用量行；number 兼容旧签名", () => {
   assert.equal(legacy[0]?.estimatedCost, undefined)
 })
 
+
+test("命令状态忠实于审批和执行结果，不把未执行或未完成画成成功", () => {
+  const calls = [
+    { state: "input-streaming" },
+    { state: "input-available" },
+    { state: "approval-requested" },
+    { state: "output-denied" },
+    { state: "output-error", result: { code: "APPROVAL_ARGS_MISMATCH" } },
+    { state: "output-available", result: { decision: "cancelled" } },
+    { state: "output-available", result: { exitCode: 0 } },
+    { state: "output-available", result: { exitCode: 1 } },
+    { state: "output-error", errorText: "Tool invocation failed" }
+  ] as const
+  const rows = calls.map((call, i) => collectRunLedger({
+    id: "turn",
+    tools: [{ id: String(i), name: "bash", args: { command: "npm test" }, ...call }]
+  })[0])
+  assert.deepEqual(rows.map((row) => row?.commandOutcome), [
+    "awaiting-result", "awaiting-result", "awaiting-approval", "not-executed",
+    "not-executed", "not-executed", "succeeded", "failed", "failed"
+  ])
+})
