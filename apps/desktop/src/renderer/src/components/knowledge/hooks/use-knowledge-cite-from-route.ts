@@ -1,7 +1,7 @@
 /**
  * 把聊天引用的路由 search 灌进知识页：设 query、跑检索、标出命中块。
  */
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, type RefObject } from "react"
 import { useSearch } from "@tanstack/react-router"
 import type { KnowledgeDocumentItem, KnowledgeHit } from "@enjoy-agents/ipc-contract"
 import {
@@ -12,6 +12,7 @@ import {
 } from "../lib/knowledge-route-search"
 
 export function useKnowledgeCiteFromRoute(input: {
+  applied: RefObject<string>
   workspaceId: string | null
   documents: KnowledgeDocumentItem[]
   documentsReady: boolean
@@ -25,7 +26,7 @@ export function useKnowledgeCiteFromRoute(input: {
   const raw = useSearch({ strict: false }) as Record<string, unknown>
   const cite = parseKnowledgeSearch(raw)
   const key = citeSearchKey(cite)
-  const applied = useRef("")
+  const applied = input.applied
   const runSearchRef = useRef(input.runSearch)
   runSearchRef.current = input.runSearch
 
@@ -49,6 +50,7 @@ export function useKnowledgeCiteFromRoute(input: {
     void runSearchRef.current(q, folder, input.enabledSourceIds)
   }, [
     key,
+    applied,
     cite.path,
     input.workspaceId,
     input.documents,

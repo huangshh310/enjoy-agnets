@@ -1,8 +1,11 @@
 /**
  * 知识库主工作台：检索舞台 → 记忆 Bento → 页内索引面板。
  */
+import { useRef, type RefObject } from "react"
 import { SecondaryPageShell } from "@renderer/components/app-pages/secondary-page-shell"
 import { useT } from "@renderer/i18n"
+import { useChatStore } from "@renderer/stores/chat-store"
+import { KnowledgeWorkspaceDiscovery } from "./components/retrieval/knowledge-workspace-discovery"
 import { KnowledgeIndexDrawer } from "./components/drawer/knowledge-index-drawer"
 import { KnowledgeMemoryBento } from "./components/bento/knowledge-memory-bento"
 import { KnowledgeRetrievalStage } from "./components/retrieval/knowledge-retrieval-stage"
@@ -13,8 +16,15 @@ import { KnowledgePageHeader } from "./knowledge-page-header"
 import { useKnowledgePage } from "./use-knowledge-page"
 
 export function KnowledgePage() {
+  const workspaceId = useChatStore((state) => state.workspaceId)
+  const appliedCite = useRef("")
+  return <KnowledgeWorkspace key={workspaceId ?? "no-workspace"} appliedCite={appliedCite} />
+}
+
+// This route can stay mounted when the sidebar opens a different workspace.
+function KnowledgeWorkspace({ appliedCite }: { appliedCite: RefObject<string> }) {
   const t = useT()
-  const page = useKnowledgePage()
+  const page = useKnowledgePage(appliedCite)
   const hitSourceIds = page.hasSearched ? [...new Set(page.hits.map((hit) => hit.sourceId))] : []
 
   function openIndex() {
@@ -30,9 +40,21 @@ export function KnowledgePage() {
       contentWidth="stage"
       hideChrome
     >
+      {page.sourcesUnavailable ? (
+        <div className="flex flex-wrap items-center gap-3 px-4 py-6 text-caption-1-regular text-text-secondary">
+          <p role="status">{t(page.sourcesError ? "pages.knowledge.sourcesUnavailable" :
+            page.sourcesLoading ? "pages.knowledge.sourcesLoading" : "pages.knowledge.workspaceRequired")}</p>
+          {page.sourcesError ? (
+            <button type="button" onClick={() => void page.retrySources()} className="rounded-sm underline underline-offset-2">
+              {t("pages.knowledge.retrySources")}
+            </button>
+          ) : null}
+        </div>
+      ) : (
       <div className="flex min-h-0 flex-1 flex-col gap-6">
         <KnowledgePageHeader
           stats={page.stats}
+          hasSources={page.sources.length > 0}
           onOpenIndexDrawer={openIndex}
           onAdd={() => page.setIsAddModalOpen(true)}
           onUnavailableClick={() => {
@@ -46,6 +68,23 @@ export function KnowledgePage() {
           </div>
         ) : null}
 
+        {page.searchError ? (
+          <p role="status" className="px-1 text-caption-1-regular text-text-secondary">
+            {t("pages.knowledge.searchUnavailable")}
+          </p>
+        ) : null}
+        {page.sources.length === 0 ? (
+          <KnowledgeWorkspaceDiscovery
+            workspaceDirs={page.workspaceDirPaths}
+            indexing={Boolean(page.indexingSourceId)}
+            onIndexFolder={(path) => void page.handleIndexFolder(path)}
+            onOpenAddModal={() => page.setIsAddModalOpen(true)}
+          />
+        ) : page.totalChunks === 0 ? (
+          <p role="status" className="px-1 text-caption-1-regular text-text-secondary">
+            {t("pages.knowledge.pendingIndex")}
+          </p>
+        ) : (
         <KnowledgeRetrievalStage
           query={page.query}
           setQuery={page.setQuery}
@@ -76,6 +115,8 @@ export function KnowledgePage() {
           }}
         />
 
+        )}
+        {page.sources.length > 0 ? (
         <KnowledgeMemoryBento
           stats={page.stats}
           lenses={page.lenses}
@@ -94,6 +135,7 @@ export function KnowledgePage() {
           onRemoveSource={page.handleRemoveSource}
         />
 
+        ) : null}
         <KnowledgeIndexDrawer
           open={page.isIndexDrawerOpen}
           onClose={() => page.setIsIndexDrawerOpen(false)}
@@ -141,6 +183,7 @@ export function KnowledgePage() {
           onSearchInFile={page.handleQuickSearchSource}
         />
       </div>
+      )}
     </SecondaryPageShell>
   )
 }

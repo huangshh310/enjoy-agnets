@@ -16,7 +16,7 @@ import {
   resolveSelected,
   settleSupersededErrors
 } from "./lib/filter-inbox"
-import { useLivePendingApprovals } from "./use-live-pending-approvals"
+import { usePendingApprovalFeed } from "./use-live-pending-approvals"
 import { useLiveNeedsReview } from "./use-live-needs-review"
 import { inboxFromNeedsReviewSessions } from "./lib/synthesize-needs-review-inbox"
 import { groupInbox } from "./lib/inbox-time"
@@ -41,7 +41,7 @@ export function useInbox() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const attentionItems = useAttentionStore((state) => state.items)
   const repositories = useChatStore((state) => state.repositories)
-  const pendingApprovals = useLivePendingApprovals()
+  const { items: pendingApprovals, status: approvalStatus, refresh: refreshApprovals } = usePendingApprovalFeed()
   const needsReviewSessions = useLiveNeedsReview()
 
   // 挂载时加载耐久层：已读 / 隐藏状态 + error/complete 归档条目。
@@ -129,6 +129,8 @@ export function useInbox() {
     groups,
     counts,
     approvalCount: counts.approval,
+    approvalStatus,
+    refreshApprovals,
     unreadCount: items.filter((item) => !item.read).length,
     hasRead: items.some((item) => item.read),
     selected,

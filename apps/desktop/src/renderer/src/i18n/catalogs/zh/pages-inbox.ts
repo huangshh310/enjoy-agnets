@@ -1,5 +1,9 @@
 /** 收件箱：Attention 档案，不是假种子。 */
 export const zhInboxPages = {
+  emptySearch: "没有匹配的消息",
+  retryApprovals: "重试",
+  approvalsLoading: "正在查看待审批项…",
+  approvalsUnavailable: "暂时无法刷新审批。",
   searchPlaceholder: "搜索收件箱",
   thoughtSeconds: "思考耗时 {n} 秒",
   navGroup: "收件箱",

@@ -1,7 +1,7 @@
 /**
  * 知识页状态：来源、文档、检索。透镜范围在前端收窄命中。
  */
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { RiFolderLine, RiStackLine } from "@remixicon/react"
 import type {
@@ -24,7 +24,7 @@ function defaultLensKey(workspaceId: string): string {
   return `enjoy:knowledge:default-lens:${workspaceId}`
 }
 
-export function useKnowledgePage() {
+export function useKnowledgePage(appliedCite: RefObject<string>) {
   const t = useT()
   const workspaceId = useChatStore((state) => state.workspaceId)
 
@@ -42,6 +42,7 @@ export function useKnowledgePage() {
   const [rerank, setRerank] = useState(false)
   const [isSearching, setIsSearching] = useState(false)
   const [hasSearched, setHasSearched] = useState(false)
+  const [searchError, setSearchError] = useState(false)
   const [defaultLensId, setDefaultLensIdState] = useState<string | null>(null)
   const [disabledLensIds, setDisabledLensIds] = useState<Set<string>>(new Set())
   const appliedDefaultLens = useRef(false)
@@ -151,7 +152,9 @@ export function useKnowledgePage() {
   ) {
     if (!workspaceId || !nextQuery.trim() || isSearching) return
     setIsSearching(true)
-    setHasSearched(true)
+    setHasSearched(false)
+    setSearchError(false)
+    setHits([])
     try {
       const result = (await getIde().knowledge.search({
         workspaceId,
@@ -166,13 +169,17 @@ export function useKnowledgePage() {
         selectedPath: folder
       })
       setHits(filtered)
+      setHasSearched(true)
       setRecentCitations((prev) => mergeRecentHits(filtered, prev))
+    } catch {
+      setSearchError(true)
     } finally {
       setIsSearching(false)
     }
   }
 
   const cite = useKnowledgeCiteFromRoute({
+    applied: appliedCite,
     workspaceId,
     documents,
     documentsReady: documentsQuery.isFetched || !workspaceId,
@@ -259,6 +266,12 @@ export function useKnowledgePage() {
     setRerank,
     isSearching,
     hasSearched,
+    searchError,
+    sourcesUnavailable: !workspaceId || !hasIde() || sourcesQuery.data === undefined ||
+      (sourcesQuery.isError && sources.length === 0),
+    sourcesError: sourcesQuery.isError,
+    sourcesLoading: Boolean(workspaceId) && hasIde() && sourcesQuery.isPending,
+    retrySources: sourcesQuery.refetch,
     sources,
     documents,
     documentsError,

@@ -23,8 +23,8 @@ export function KnowledgeWorkspaceDiscovery({
 
   return (
     <div className="flex flex-col gap-4 py-2 animate-in fade-in duration-200">
-      <div className="flex items-start gap-3 rounded-2xl border border-accent-500/20 bg-accent-500/5 p-4">
-        <div className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-accent-500/25 bg-accent-500/10 text-accent-600 dark:text-accent-400">
+      <div className="flex items-start gap-3 rounded-md border border-separator-border px-4 py-3">
+        <div className="flex size-9 shrink-0 items-center justify-center rounded-md bg-background-secondary-default text-text-secondary">
           <RiSparklingLine className="size-5" />
         </div>
         <div className="flex min-w-0 flex-1 flex-col">
@@ -91,7 +91,7 @@ function DiscoveryCard({
   onIndex: () => void
 }) {
   return (
-    <div className="flex flex-col justify-between rounded-2xl border border-separator-border/70 bg-background-secondary-default/30 p-4 transition-all hover:border-accent-500/40 hover:bg-background-secondary-default/60">
+    <div className="flex flex-col justify-between rounded-md border border-separator-border/70 p-3 transition-all hover:border-accent-500/40 hover:bg-background-secondary-default/60">
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center gap-2">
           {icon}

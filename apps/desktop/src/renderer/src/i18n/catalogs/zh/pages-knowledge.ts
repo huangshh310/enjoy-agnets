@@ -1,5 +1,10 @@
 /** 知识库与本地检索页。 */
 export const zhKnowledgePages = {
+  retrySources: "重试",
+  sourcesLoading: "正在加载来源…",
+  sourcesUnavailable: "暂时无法加载来源。",
+  workspaceRequired: "打开工作区后即可使用知识库。",
+  searchUnavailable: "搜索未完成，请重试。",
   searchPlaceholder: "搜索知识集合…",
   title: "知识库",
   localOnly: "仅本地",

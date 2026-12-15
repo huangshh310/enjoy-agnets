@@ -1,5 +1,6 @@
 /** 通用铬：导航、对话框、空态、权限档、运行模式。 */
 export const zhCommon = {
+  clearSearch: "清除搜索",
   backToApp: "返回应用",
   studioHub: "Studio 中枢",
   chatStage: "对话舞台",
