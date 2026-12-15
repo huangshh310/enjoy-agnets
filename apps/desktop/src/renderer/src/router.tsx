@@ -30,6 +30,7 @@ import { useKeybindingDispatcher } from "@renderer/components/settings/keybindin
 import { useAppsnapInbox } from "@renderer/components/settings/appsnap/use-appsnap-inbox"
 import { useAgentSession } from "@renderer/hooks/use-agent-session"
 import { startAttentionPersistence } from "@renderer/stores/attention/persist-attention"
+import { ProjectHome } from "@renderer/components/project-home/project-home"
 import { InboxPage } from "@renderer/components/inbox/inbox-page"
 import {
   RedirectPlaceholder,
@@ -85,6 +86,12 @@ const indexRoute = createRoute({
   component: function ChatIndex() {
     return null
   }
+})
+
+const projectHomeRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/project-home",
+  component: ProjectHome
 })
 
 const kanbanRoute = createRoute({
@@ -285,6 +292,7 @@ const accountSectionRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   shellRoute.addChildren([
     indexRoute,
+    projectHomeRoute,
     kanbanRoute,
     settingsRoute.addChildren([settingsIndexRoute, settingsSectionRoute]),
     knowledgeRoute,

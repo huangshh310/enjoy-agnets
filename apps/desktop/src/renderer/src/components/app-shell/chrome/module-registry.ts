@@ -7,6 +7,7 @@ import {
   RiChat1Line,
   RiFlowChart,
   RiImageLine,
+  RiHome5Line,
   RiInboxLine,
   RiSettings4Line,
   RiSparklingLine
@@ -21,6 +22,7 @@ export type ActivityIcon = ComponentType<{
 }>
 
 export const WORK_RAIL_ITEMS: ActivityRailItem[] = [
+  { id: "home", labelKey: "chat.projectHome", to: "/project-home" },
   { id: "chat", labelKey: "nav.chat", to: "/" },
   { id: "knowledge", labelKey: "nav.knowledge", to: "/knowledge" },
   { id: "workflows", labelKey: "nav.workflows", to: "/workflows" },
@@ -35,6 +37,7 @@ export const OVERLAY_RAIL_ITEMS: ActivityRailItem[] = [
 ]
 
 export const ACTIVITY_ICONS: Record<AppModuleId, ActivityIcon> = {
+  home: RiHome5Line,
   chat: RiChat1Line,
   knowledge: RiBookOpenLine,
   workflows: RiFlowChart,

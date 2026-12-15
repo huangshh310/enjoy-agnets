@@ -67,8 +67,9 @@ test("扩展页 copy 不含 Registry、本机 CLI、ACP、已同步到助手", (
   assert.equal(zh.settings.extensions.addToSkills, "添加到技能")
 })
 
-test("WORK_MODULE_IDS 保持 chat · knowledge · workflows · media · mcp · skills，不上第八轨", () => {
+test("工作模块包含独立项目首页；扩展和监控仍不占用图标轨", () => {
   assert.deepEqual([...WORK_MODULE_IDS], [
+    "home",
     "chat",
     "knowledge",
     "workflows",

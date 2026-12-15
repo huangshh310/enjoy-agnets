@@ -2,6 +2,7 @@
  * AppShell 模块 ID：工作模块可被 Escape 记为「上次工位」；Inbox / Settings 是叠加模块。
  */
 export const WORK_MODULE_IDS = [
+  "home",
   "chat",
   "knowledge",
   "workflows",

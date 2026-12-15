@@ -29,7 +29,7 @@ export function AppShell() {
 
       <SetupGuideHost />
       <CreateProjectHost />
-      <NavCard activeModule={activeModule} isChat={isChat} onSelect={selectModule} />
+      <NavCard activeModule={activeModule} isChat={isChat || activeModule === "home"} onSelect={selectModule} />
       <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
         <RemoteStatusStrip />
         <StageSplit isChat={isChat} activeModule={activeModule} />

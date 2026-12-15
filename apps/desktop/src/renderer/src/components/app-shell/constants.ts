@@ -11,6 +11,7 @@ export const CANVAS_PAD_PX = 12
 export const SESSION_TIME_COL_CLASS = "w-auto whitespace-nowrap"
 
 export const WORK_MODULE_PATHS = {
+  home: "/project-home",
   chat: "/",
   knowledge: "/knowledge",
   workflows: "/workflows",

@@ -1,5 +1,15 @@
 /** Chat stage, sidebar, composer, approvals, empty state. */
 export const enChat = {
+  projectHome: "Project Home",
+  projectHomeTitle: "What would you like to work on?",
+  projectHomePrompt: "Describe what you want to do in this project…",
+  projectHomeCompose: "Open new chat",
+  projectHomeRecent: "Pick up where you left off",
+  projectHomeAttention: "Needs your attention",
+  projectHomeApproval: "Approval required",
+  projectHomeUnavailable: "Recent sessions couldn’t be loaded",
+  projectHomeComposeFailed: "A new chat didn’t open. Your draft is still here.",
+  projectHomeNoProject: "Open a project to get started.",
   errorDismissPersistFailed: "Closed, but couldn't save that — it may reappear after restart",
   newAgent: "New agent",
   kanbanTitle: "Kanban",
