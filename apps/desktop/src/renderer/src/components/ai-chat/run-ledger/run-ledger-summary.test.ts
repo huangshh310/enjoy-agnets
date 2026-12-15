@@ -22,3 +22,13 @@ test("摘要按改/读/命令/失败拼段，失败单独标 warn", () => {
     ]
   )
 })
+
+test("真实失败的命令同时计入命令和失败，不把没执行的命令算失败", () => {
+  const entries: RunLedgerEntry[] = [
+    { id: "1", kind: "command", title: "check", commandOutcome: "failed" },
+    { id: "2", kind: "command", title: "check", commandOutcome: "not-executed" },
+    { id: "3", kind: "command", title: "check", commandOutcome: "awaiting-approval" },
+    { id: "4", kind: "error", title: "read" }
+  ]
+  assert.deepEqual(ledgerKindCounts(entries), { read: 0, edit: 0, command: 3, error: 2 })
+})

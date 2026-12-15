@@ -16,7 +16,7 @@ export function ledgerKindCounts(entries: readonly RunLedgerEntry[]): LedgerKind
     read: countKind(entries, "read"),
     edit: countKind(entries, "edit"),
     command: countKind(entries, "command"),
-    error: countKind(entries, "error")
+    error: entries.filter((entry) => entry.kind === "error" || (entry.kind === "command" && entry.commandOutcome === "failed")).length
   }
 }
 

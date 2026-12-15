@@ -18,6 +18,7 @@
 | `product` | [specs/product.md](./specs/product.md) | 产品边界、分期、明确不做 | 仓库级决策 |
 | `architecture` | [specs/architecture.md](./specs/architecture.md) | 进程模型、包职责、安全基线、Win/macOS/Linux | `apps/desktop/src/main`、`packages/*`、`detect/probe.ts` |
 | `ui` | [specs/ui.md](./specs/ui.md) | 三卡片布局、token、组件来源 | `apps/desktop/.../ai-chat`、`packages/ui` |
+| `affectui-pattern-adoption` | [specs/affectui-pattern-adoption.md](./specs/affectui-pattern-adoption.md) | 项目首页、工具账本、待审批交互参考 | `project-home/`、`run-ledger/`、`inbox/` |
 | `agent-runtime` | [specs/agent-runtime.md](./specs/agent-runtime.md) | Agent 循环、工具、审批、模式 | `packages/agent-core`、`main/services/agent-runner.ts` |
 | `computer-use` | [specs/computer-use.md](./specs/computer-use.md) | Enjoy Local 本机其它应用：观察账本、三端执行器、审批 | `builtin-tools/computer-use/`、`native/computer-use/` |
 | `appsnap` | [specs/appsnap.md](./specs/appsnap.md) | macOS 独立窗口截图，贴进 Composer，不操控 | `native/appsnap/`、`services/appsnap/`、`settings/appsnap/` |
