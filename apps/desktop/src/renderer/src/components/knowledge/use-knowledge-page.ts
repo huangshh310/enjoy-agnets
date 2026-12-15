@@ -1,7 +1,7 @@
 /**
  * 知识页状态：来源、文档、检索。透镜范围在前端收窄命中。
  */
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { RiFolderLine, RiStackLine } from "@remixicon/react"
 import type {
@@ -24,7 +24,7 @@ function defaultLensKey(workspaceId: string): string {
   return `enjoy:knowledge:default-lens:${workspaceId}`
 }
 
-export function useKnowledgePage() {
+export function useKnowledgePage(appliedCite: RefObject<string>) {
   const t = useT()
   const workspaceId = useChatStore((state) => state.workspaceId)
 
@@ -179,6 +179,7 @@ export function useKnowledgePage() {
   }
 
   const cite = useKnowledgeCiteFromRoute({
+    applied: appliedCite,
     workspaceId,
     documents,
     documentsReady: documentsQuery.isFetched || !workspaceId,

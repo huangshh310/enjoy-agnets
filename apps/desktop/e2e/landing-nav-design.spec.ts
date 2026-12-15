@@ -268,3 +268,84 @@ test("窄窗：审批和知识库加载失败不显示为空，重试取到真�
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test("知识库侧栏直接换项目：上一项目的在途命中不出现在新项目", async () => {
+  test.setTimeout(90_000)
+  test.skip(!existsSync(mainEntry), "out/main/index.js missing; run desktop build first")
+  const root = mkdtempSync(join(tmpdir(), "enjoy-knowledge-isolation-"))
+  const workspaceA = join(root, "Workspace A")
+  const workspaceB = join(root, "Workspace B")
+  const profile = join(root, "profile")
+  for (const path of [workspaceA, workspaceB, profile]) mkdirSync(path)
+  const app = await relaunchElectron({
+    ...process.env,
+    ENJOY_E2E_STUB: "1",
+    ENJOY_E2E_CHAT_READY: "key",
+    ENJOY_E2E_LANG: "zh",
+    ENJOY_E2E_USERDATA: profile,
+    ENJOY_DEV_USERDATA: "",
+    ENJOY_E2E_WORKSPACE: workspaceA
+  })
+  try {
+    const page = await firstWindow(app)
+    await page.setViewportSize({ width: 1100, height: 720 })
+    await app.evaluate(({ dialog, ipcMain }, target) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [target] })
+      const fixture = Object.assign(globalThis, {
+        knowledgeIsolation: { first: "", second: "", finishFirst: undefined as (() => void) | undefined }
+      }).knowledgeIsolation
+      ipcMain.removeHandler("knowledge.sources")
+      ipcMain.handle("knowledge.sources", (_event, input: { workspaceId: string }) => [{
+        id: input.workspaceId, workspaceId: input.workspaceId, path: ".", kind: "directory",
+        status: "ready", documentCount: 1, chunkCount: 1, updatedAt: Date.now()
+      }])
+      ipcMain.removeHandler("knowledge.search")
+      ipcMain.handle("knowledge.search", async (_event, input: { workspaceId: string; query: string }) => {
+        const first = input.query === "first question"
+        const name = first ? "workspace-a-only" : "workspace-b-only"
+        if (first) {
+          fixture.first = input.workspaceId
+          await new Promise<void>((resolve) => { fixture.finishFirst = resolve })
+        } else {
+          fixture.second = input.workspaceId
+        }
+        return { hits: [{
+          sourceId: input.workspaceId, chunkId: name, path: name + ".md", snippet: name, score: 1
+        }], embeddingKind: "lexical" }
+      })
+    }, workspaceB)
+    await page.getByTestId("rail-knowledge").click()
+    const input = page.getByTestId("knowledge-search-input")
+    const submit = page.getByTestId("knowledge-search-submit")
+    await input.fill("first question")
+    await submit.click()
+    await expect.poll(() => app.evaluate(() =>
+      Boolean((globalThis as unknown as { knowledgeIsolation: { finishFirst?: () => void } }).knowledgeIsolation.finishFirst)
+    )).toBe(true)
+
+    await page.locator("[data-nav-context]").getByRole("button", { name: "Enjoy Agents", exact: true }).click()
+    await page.getByRole("button", { name: "打开工作区文件夹", exact: true }).click()
+    await expect(page).toHaveURL(/#\/knowledge(?:\?.*)?$/)
+    await expect(input).toHaveValue("")
+    await input.fill("second question")
+    await submit.click()
+    await expect(page.getByText("workspace-b-only", { exact: true })).toBeVisible()
+    const ids = await app.evaluate(() => {
+      const fixture = (globalThis as unknown as {
+        knowledgeIsolation: { first: string; second: string; finishFirst: () => void }
+      }).knowledgeIsolation
+      fixture.finishFirst()
+      return { first: fixture.first, second: fixture.second }
+    })
+    expect(ids.first).not.toBe("")
+    expect(ids.second).not.toBe("")
+    expect(ids.second).not.toBe(ids.first)
+    await page.evaluate(() => new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+    ))
+    await expect(page.getByText("workspace-a-only", { exact: true })).toHaveCount(0)
+  } finally {
+    await closeForRelaunch(app)
+    rmSync(root, { recursive: true, force: true })
+  }
+})
