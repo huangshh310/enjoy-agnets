@@ -793,11 +793,15 @@ test("窄窗两个终端各自输出，关闭另一项后保留原会话", async
     const page = await firstWindow(app)
     await page.setViewportSize({ width: 733, height: 480 })
     await page.evaluate(() => {
+      const root = document.documentElement
       window.ide.terminal.onData((event) => {
-        const root = document.documentElement
         const output = JSON.parse(root.dataset.testPtyOutput ?? "{}") as Record<string, string>
         output[event.sessionId] = (output[event.sessionId] ?? "") + event.text
         root.dataset.testPtyOutput = JSON.stringify(output)
+      })
+      window.ide.terminal.onExit((event) => {
+        const exits = JSON.parse(root.dataset.testPtyExits ?? "[]") as string[]
+        root.dataset.testPtyExits = JSON.stringify([...exits, event.sessionId])
       })
     })
     const shell = page.getByTestId("right-pane-shell")
@@ -813,27 +817,40 @@ test("窄窗两个终端各自输出，关闭另一项后保留原会话", async
       await input.focus()
       await expect(input).toBeFocused()
       await page.keyboard.type(`printf '%s%s\\n' '${left}' '${right}'`)
+      await expect(input).toBeFocused()
       await page.keyboard.press("Enter")
     }
     const sessionsFor = (marker: string) => page.evaluate((value) => {
       const output = JSON.parse(document.documentElement.dataset.testPtyOutput ?? "{}") as Record<string, string>
-      return Object.entries(output).filter(([, body]) => body.includes(value)).map(([id]) => id)
+      return Object.entries(output).filter(([, body]) =>
+        body.split(/\r?\n/).includes(value)
+      ).map(([id]) => id)
     }, marker)
+    const exits = () => page.evaluate(() =>
+      JSON.parse(document.documentElement.dataset.testPtyExits ?? "[]") as string[]
+    )
+    // The stub writes an echo command into the actual PTY after launch. Its completed,
+    // separate output line is a readiness barrier: typing earlier can splice both commands.
+    const readyMarker = "https://example.com/docs"
     await expect(firstTab).toHaveAttribute("aria-current", "true")
+    await expect.poll(async () => (await sessionsFor(readyMarker)).length).toBe(1)
+    const [firstId] = await sessionsFor(readyMarker)
     await activeTerm.evaluate((node) => { node.setAttribute("data-test-first-terminal", "") })
     await send("LEFT_", "PROOF")
-    await expect.poll(async () => (await sessionsFor("LEFT_PROOF")).length).toBe(1)
-    const [firstId] = await sessionsFor("LEFT_PROOF")
+    await expect.poll(() => sessionsFor("LEFT_PROOF")).toEqual([firstId])
     await add.click()
     await page.getByRole("menuitem", { name: /Terminal/ }).click()
+    await expect(page.getByRole("menu")).toHaveCount(0)
     await expect(secondTab).toHaveAttribute("aria-current", "true")
+    await expect.poll(async () => (await sessionsFor(readyMarker)).length).toBe(2)
+    const secondId = (await sessionsFor(readyMarker)).find((id) => id !== firstId)
+    if (!secondId) throw new Error("Second terminal did not report a distinct ready session")
     await send("RIGHT_", "PROOF")
-    await expect.poll(async () => (await sessionsFor("RIGHT_PROOF")).length).toBe(1)
-    const [secondId] = await sessionsFor("RIGHT_PROOF")
-    expect(secondId).not.toBe(firstId)
+    await expect.poll(() => sessionsFor("RIGHT_PROOF")).toEqual([secondId])
     await shell.getByRole("button", { name: "Close Terminal 2", exact: true }).click()
     await expect(firstTab).toHaveAttribute("aria-current", "true")
     await expect(secondTab).toHaveCount(0)
+    await expect.poll(exits).toEqual([secondId])
     await expect(activeTerm).toHaveAttribute("data-test-first-terminal", "")
     await send("STILL_", "LEFT")
     await expect.poll(() => sessionsFor("STILL_LEFT")).toEqual([firstId])
