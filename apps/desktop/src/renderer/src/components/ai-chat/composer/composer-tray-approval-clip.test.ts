@@ -102,6 +102,41 @@ test("R2：转条过渡中外壳逐帧下降（205 → 197）→ 长回量取过
   assert.equal(nextTrayApprovalClip(s, m({ footerBottom: 282, clipBottom: 287, clipH: 166, floorPx: 90.75, clusterPx: 197, stripApplied: true })).on, false)
 })
 
+test("fast 1440→733 resize: do not release from a transient strip measurement and reclip", () => {
+  // Exact Electron en q0 inputs: the compact tray can fit once the transition
+  // settles, but its approval footer still overflows on the first narrow layout.
+  let state = nextTrayApprovalClip(TRAY_APPROVAL_CLIP_OFF, m({
+    footerBottom: 236, clipBottom: 214, clipH: 93, floorPx: 80.5,
+    contentNeedPx: 110, clusterPx: 229
+  }))
+  assert.equal(state.on, true)
+  const transient = m({
+    footerBottom: 236, clipBottom: 239.3125, clipH: 118.3125, floorPx: 80.5,
+    contentNeedPx: 84.6875, clusterPx: 203.6875, stripApplied: true, layoutTransitionActive: true
+  })
+  state = nextTrayApprovalClip(state, transient)
+  assert.equal(state.on, true)
+  assert.equal(state.regrowPx, 25.3125)
+  assert.equal(state.blockedBelowPx, null)
+  assert.equal(nextTrayApprovalClip(state, { ...transient, footerBottom: null }).on, false)
+  state = nextTrayApprovalClip(state, {
+    ...transient, footerBottom: 241, clipBottom: 246, clipH: 125,
+    contentNeedPx: 83, clusterPx: 197
+  })
+  assert.equal(state.regrowPx, 32)
+  assert.equal(state.on, true)
+  const settled = nextTrayApprovalClip(state, {
+    ...transient, footerBottom: 241, clipBottom: 246, clipH: 125,
+    contentNeedPx: 83, clusterPx: 197, layoutTransitionActive: false
+  })
+  assert.equal(settled.on, false)
+  assert.equal(settled.releasedByGeometry, true)
+  assert.equal(nextTrayApprovalClip(settled, m({
+    footerBottom: 209, clipBottom: 214, clipH: 93, floorPx: 80.5,
+    contentNeedPx: 83, clusterPx: 229
+  })).on, false)
+})
+
 test("R2：长回量在转条后首帧开始量、只增不减（67），表单之后长高 20 仍为 67，不提前释放", () => {
   let s = enterQ2()
   s = nextTrayApprovalClip(s, m({ footerBottom: 247, clipBottom: 252, clipH: 131, clusterPx: 211, stripApplied: true }))

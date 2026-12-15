@@ -53,6 +53,17 @@ function visibleBottom(el: Element | null): number | null {
   return box.height > 0 ? box.bottom : null
 }
 
+const layoutTransitionProperty = /^(padding|margin|(?:min-|max-)?height|row-gap)(?:-|$)/
+
+function isLayoutTransitionActive(el: Element | null): boolean {
+  return el?.getAnimations().some((animation) =>
+    "transitionProperty" in animation &&
+    typeof animation.transitionProperty === "string" &&
+    layoutTransitionProperty.test(animation.transitionProperty) &&
+    (animation.pending || animation.playState === "running")
+  ) ?? false
+}
+
 export function useComposerTrayBudget(args: {
   enabled: boolean
   formRef: RefObject<HTMLElement | null>
@@ -149,7 +160,11 @@ export function useComposerTrayBudget(args: {
           clusterPx: shell ? shell.getBoundingClientRect().height : null,
           attachCount,
           stripApplied: prev.strip,
-          stripHeldElsewhere: prev.strip && !before.on
+          stripHeldElsewhere: prev.strip && !before.on,
+          layoutTransitionActive: before.on && prev.strip && (
+            isLayoutTransitionActive(form.querySelector("[data-composer-shell]")) ||
+            isLayoutTransitionActive(args.trayRef.current)
+          )
         })
         // 审批消失（非几何释放）且条带已画：同一帧按释放后的布局代 K12 判一次，放不下就以 K12 态接手（不先画 108 再挤回）。
         if (before.on && !clipRef.current.on && !clipRef.current.releasedByGeometry && prev.strip && !squeezeRef.current.on && shell) {
@@ -214,6 +229,15 @@ export function useComposerTrayBudget(args: {
     }) : null
     if (conv) queueMountObserver?.observe(conv, { childList: true })
 
+    // The last transition tick can round to an already-observed size; explicitly
+    // remeasure on completion/cancellation so a safe geometry release is not missed.
+    const cluster = form?.parentElement
+    const composerShell = form?.querySelector("[data-composer-shell]")
+    const onLayoutTransition = (event: TransitionEvent) => {
+      if ((event.target === tray || event.target === composerShell) && layoutTransitionProperty.test(event.propertyName)) syncMeasure()
+    }
+    cluster?.addEventListener("transitionend", onLayoutTransition)
+    cluster?.addEventListener("transitioncancel", onLayoutTransition)
     window.addEventListener("resize", syncMeasure)
     const unsubscribe = subscribeComposerAssets((items) => {
       if (items.length === attachCount) return
@@ -224,6 +248,8 @@ export function useComposerTrayBudget(args: {
     return () => {
       queueMountObserver?.disconnect()
       observer?.disconnect()
+      cluster?.removeEventListener("transitionend", onLayoutTransition)
+      cluster?.removeEventListener("transitioncancel", onLayoutTransition)
       window.removeEventListener("resize", syncMeasure)
       unsubscribe()
     }

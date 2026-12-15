@@ -642,10 +642,31 @@ test("项目首页不把空会话当历史，起草进入新会话而不发送",
     await page.setViewportSize({ width: 733, height: 480 })
     await expect(homeComposer).toBeInViewport({ ratio: 1 })
     await expect(home.getByRole("heading")).toBeInViewport({ ratio: 1 })
-    if (process.env.ENJOY_E2E_WORKBENCH_EVIDENCE === "1") {
-      mkdirSync(output, { recursive: true })
-      await forceTheme(page, "dark")
-      await capture(page, { ...narrow, lang: "zh" }, "project-home-empty")
+    const collapsedNav = page.getByTestId("nav-card")
+    const homeButton = collapsedNav.getByTestId("rail-home")
+    const railShots: Awaited<ReturnType<typeof capture>>[] = []
+    await expect(collapsedNav).toHaveAttribute("data-collapsed", "true")
+    await expect(collapsedNav).not.toHaveClass(/\brounded-3xl\b/)
+    for (const theme of ["light", "dark"] as const) {
+      await forceTheme(page, theme)
+      await expect(collapsedNav).toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
+      await expect(collapsedNav).toHaveCSS("border-top-width", "0px")
+      await expect(collapsedNav).toHaveCSS("border-top-left-radius", "0px")
+      await expect(collapsedNav).toHaveCSS("box-shadow", "none")
+      await expect(homeButton).toHaveAttribute("aria-current", "page")
+      await expect(homeButton).toBeInViewport({ ratio: 1 })
+      if (process.env.ENJOY_E2E_WORKBENCH_EVIDENCE === "1") {
+        mkdirSync(output, { recursive: true })
+        const fixture = theme === "dark" ? { ...narrow, lang: "zh" as const } :
+          { ...wide, width: 733, height: 480, mode: "stub-stress" as const }
+        railShots.push(await capture(page, fixture, "project-home-empty"))
+      }
+    }
+    if (railShots.length) {
+      writeFileSync(join(output, "collapsed-nav-manifest.json"), JSON.stringify({
+        checkout: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
+        platform: process.platform, shots: railShots
+      }, null, 2) + "\n")
     }
     await page.setViewportSize({ width: 1100, height: 720 })
     await page.getByTestId("rail-chat").click()
