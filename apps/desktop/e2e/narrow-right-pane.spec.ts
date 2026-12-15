@@ -614,7 +614,7 @@ test("工作台键盘打开工具后，Tab 到关闭按钮可见、可按，关�
     await expect(files).toBeFocused()
     await expect(files).toHaveAttribute("aria-current", "true")
 
-    // 标签溢出时，新增按钮跟标签滚；宽度／收起按钮不动。
+    // 标签溢出时只滚标签；新增与收起按钮固定。
     const strip = shell.getByTestId("right-pane-tab-strip")
     const add = shell.getByRole("button", { name: "Open a pane", exact: true })
     const collapse = shell.getByRole("button", { name: "Collapse changes pane", exact: true })
@@ -636,9 +636,13 @@ test("工作台键盘打开工具后，Tab 到关闭按钮可见、可按，关�
     await strip.hover()
     await page.mouse.wheel(0, -80)
     await expect.poll(() => strip.evaluate((el) => el.scrollLeft)).toBeLessThan(scrolled)
-    expect((await add.boundingBox())!.x).toBeGreaterThan(addX)
+    expect((await add.boundingBox())!.x).toBe(addX)
+    await expect(add).toBeInViewport({ ratio: 1 })
+    await add.click({ trial: true })
     expect((await collapse.boundingBox())!.x).toBe(collapseX)
-    await add.scrollIntoViewIfNeeded()
+    await expect(strip.getByRole("button", { name: "Context 2", exact: true })).toHaveCount(1)
+    await expect(strip.getByRole("button", { name: "Files 3", exact: true })).toHaveCount(1)
+    await expect(strip.getByRole("button", { name: "Close Files 3", exact: true })).toHaveCount(1)
     const chooser = shell.getByTestId("right-pane-hidden-tabs")
     await expect(chooser).toBeInViewport({ ratio: 1 })
     await chooser.focus()
@@ -657,6 +661,18 @@ test("工作台键盘打开工具后，Tab 到关闭按钮可见、可按，关�
     await expect(selected).toBeFocused()
     await expect(selected).toHaveAttribute("aria-current", "true")
     await expect(selected).toBeInViewport({ ratio: 1 })
+    if (process.env.ENJOY_E2E_WORKBENCH_EVIDENCE === "1") {
+      const output = join(process.cwd(), "test-results", "workbench-evidence")
+      const file = "en-733x480-right-dock-tabs.png"
+      mkdirSync(output, { recursive: true })
+      await page.screenshot({ path: join(output, file), animations: "disabled", scale: "css" })
+      writeFileSync(join(output, "right-dock-tabs-manifest.json"), JSON.stringify({
+        checkout: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
+        platform: process.platform,
+        file,
+        viewport: page.viewportSize()
+      }, null, 2) + "\n")
+    }
 
     // 收起整个抽屉不能把焦点送进仍挂在 DOM 的隐藏工具。
     await page.keyboard.press("Escape")
@@ -757,5 +773,73 @@ test("普通选择可临时往返，键盘关闭最后一枚后台标签不清�
   } finally {
     await closeForRelaunch(app)
     rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test("窄窗两个终端各自输出，关闭另一项后保留原会话", async () => {
+  test.setTimeout(90_000)
+  const workspace = mkdtempSync(join(tmpdir(), "enjoy-pty-pair-ws-"))
+  const profile = mkdtempSync(join(tmpdir(), "enjoy-pty-pair-ud-"))
+  const app = await relaunchElectron({
+    ...process.env,
+    ENJOY_E2E_STUB: "1",
+    ENJOY_E2E_LANG: "en",
+    ENJOY_E2E_CHAT_READY: "key",
+    ENJOY_E2E_WORKSPACE: workspace,
+    ENJOY_E2E_USERDATA: profile,
+    ENJOY_DEV_USERDATA: ""
+  })
+  try {
+    const page = await firstWindow(app)
+    await page.setViewportSize({ width: 733, height: 480 })
+    await page.evaluate(() => {
+      window.ide.terminal.onData((event) => {
+        const root = document.documentElement
+        const output = JSON.parse(root.dataset.testPtyOutput ?? "{}") as Record<string, string>
+        output[event.sessionId] = (output[event.sessionId] ?? "") + event.text
+        root.dataset.testPtyOutput = JSON.stringify(output)
+      })
+    })
+    const shell = page.getByTestId("right-pane-shell")
+    await page.getByRole("button", { name: COPY.en.expand, exact: true }).click()
+    await shell.getByTestId("pane-pick-terminal").click()
+    const strip = shell.getByTestId("right-pane-tab-strip")
+    const firstTab = strip.getByRole("button", { name: "Terminal", exact: true })
+    const secondTab = strip.getByRole("button", { name: "Terminal 2", exact: true })
+    const activeTerm = shell.locator("[data-inspector-tab-body]:not([hidden]) [data-terminal-pane]")
+    const add = shell.getByTestId("right-pane-add-tab")
+    async function send(left: string, right: string) {
+      const input = activeTerm.locator(".xterm-helper-textarea")
+      await input.focus()
+      await expect(input).toBeFocused()
+      await page.keyboard.type(`printf '%s%s\\n' '${left}' '${right}'`)
+      await page.keyboard.press("Enter")
+    }
+    const sessionsFor = (marker: string) => page.evaluate((value) => {
+      const output = JSON.parse(document.documentElement.dataset.testPtyOutput ?? "{}") as Record<string, string>
+      return Object.entries(output).filter(([, body]) => body.includes(value)).map(([id]) => id)
+    }, marker)
+    await expect(firstTab).toHaveAttribute("aria-current", "true")
+    await activeTerm.evaluate((node) => { node.setAttribute("data-test-first-terminal", "") })
+    await send("LEFT_", "PROOF")
+    await expect.poll(async () => (await sessionsFor("LEFT_PROOF")).length).toBe(1)
+    const [firstId] = await sessionsFor("LEFT_PROOF")
+    await add.click()
+    await page.getByRole("menuitem", { name: /Terminal/ }).click()
+    await expect(secondTab).toHaveAttribute("aria-current", "true")
+    await send("RIGHT_", "PROOF")
+    await expect.poll(async () => (await sessionsFor("RIGHT_PROOF")).length).toBe(1)
+    const [secondId] = await sessionsFor("RIGHT_PROOF")
+    expect(secondId).not.toBe(firstId)
+    await shell.getByRole("button", { name: "Close Terminal 2", exact: true }).click()
+    await expect(firstTab).toHaveAttribute("aria-current", "true")
+    await expect(secondTab).toHaveCount(0)
+    await expect(activeTerm).toHaveAttribute("data-test-first-terminal", "")
+    await send("STILL_", "LEFT")
+    await expect.poll(() => sessionsFor("STILL_LEFT")).toEqual([firstId])
+  } finally {
+    await closeForRelaunch(app)
+    rmSync(profile, { recursive: true, force: true })
+    rmSync(workspace, { recursive: true, force: true })
   }
 })
