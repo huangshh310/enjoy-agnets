@@ -2,7 +2,8 @@
 export const enChat = {
   projectHome: "Project Home",
   projectHomeTitle: "What would you like to work on?",
-  projectHomePrompt: "Describe what you want to do in this project…",
+  projectHomeProjectHeading: "What should we do in {name}?",
+  projectHomePrompt: "Describe a task to continue in a new chat…",
   projectHomeCompose: "Open new chat",
   projectHomeRecent: "Pick up where you left off",
   projectHomeAttention: "Needs your attention",
