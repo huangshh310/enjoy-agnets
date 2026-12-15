@@ -14,6 +14,7 @@ import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { stripVTControlCharacters } from "node:util"
 import { expect, test, type Locator, type Page } from "@playwright/test"
 import { closeForRelaunch, firstWindow, relaunchElectron } from "./approval-restart-helpers"
 import { sendComposer } from "./send-composer"
@@ -820,12 +821,31 @@ test("窄窗两个终端各自输出，关闭另一项后保留原会话", async
       await expect(input).toBeFocused()
       await page.keyboard.press("Enter")
     }
-    const sessionsFor = (marker: string) => page.evaluate((value) => {
-      const output = JSON.parse(document.documentElement.dataset.testPtyOutput ?? "{}") as Record<string, string>
-      return Object.entries(output).filter(([, body]) =>
-        body.split(/\r?\n/).includes(value)
+    const ptyOutput = () => page.evaluate(() =>
+      JSON.parse(document.documentElement.dataset.testPtyOutput ?? "{}") as Record<string, string>
+    )
+    const sessionsFor = async (marker: string) =>
+      Object.entries(await ptyOutput()).filter(([, body]) =>
+        stripVTControlCharacters(body).split(/[\r\n]+/).includes(marker)
       ).map(([id]) => id)
-    }, marker)
+    const waitForReady = async (count: number) => {
+      try {
+        await expect.poll(async () => (await sessionsFor(readyMarker)).length).toBe(count)
+      } catch (error) {
+        // This profile only contains synthetic commands; attach escaped tails to diagnose
+        // startup, readline control sequences or an unexpected exit without guessing.
+        const output = await ptyOutput()
+        await test.info().attach("pty-ready-diagnostic.json", {
+          contentType: "application/json",
+          body: JSON.stringify({
+            count,
+            output: Object.fromEntries(Object.entries(output).map(([id, body]) => [id, body.slice(-800)])),
+            exits: await exits()
+          })
+        })
+        throw error
+      }
+    }
     const exits = () => page.evaluate(() =>
       JSON.parse(document.documentElement.dataset.testPtyExits ?? "[]") as string[]
     )
@@ -833,7 +853,7 @@ test("窄窗两个终端各自输出，关闭另一项后保留原会话", async
     // separate output line is a readiness barrier: typing earlier can splice both commands.
     const readyMarker = "https://example.com/docs"
     await expect(firstTab).toHaveAttribute("aria-current", "true")
-    await expect.poll(async () => (await sessionsFor(readyMarker)).length).toBe(1)
+    await waitForReady(1)
     const [firstId] = await sessionsFor(readyMarker)
     await activeTerm.evaluate((node) => { node.setAttribute("data-test-first-terminal", "") })
     await send("LEFT_", "PROOF")
@@ -842,7 +862,7 @@ test("窄窗两个终端各自输出，关闭另一项后保留原会话", async
     await page.getByRole("menuitem", { name: /Terminal/ }).click()
     await expect(page.getByRole("menu")).toHaveCount(0)
     await expect(secondTab).toHaveAttribute("aria-current", "true")
-    await expect.poll(async () => (await sessionsFor(readyMarker)).length).toBe(2)
+    await waitForReady(2)
     const secondId = (await sessionsFor(readyMarker)).find((id) => id !== firstId)
     if (!secondId) throw new Error("Second terminal did not report a distinct ready session")
     await send("RIGHT_", "PROOF")

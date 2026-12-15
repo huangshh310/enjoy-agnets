@@ -2,7 +2,7 @@
 [data-skin="classic"] [data-shell-canvas][data-chat-module]:has([data-chat-surface="thread"]):not(:has([data-remote-status-strip])) {
   --workbench-outer-radius: 0.8125rem;
 
-  > [data-nav-card] {
+  > [data-nav-card]:not([data-collapsed="true"]) {
     border-radius: var(--workbench-outer-radius);
   }
 
@@ -38,6 +38,31 @@
     [data-pane-tab-entry] {
       corner-shape: squircle;
     }
+  }
+}
+
+/* 折叠只留图标轨，不再保留上一版导航卡的胶囊外壳。
+ * 放在路由和断点之外：项目首页、对话、工具页，以及手动折叠都走同一套。 */
+[data-skin="classic"] [data-shell-canvas] > [data-nav-card][data-collapsed="true"][data-overlay="false"] {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+
+  [data-workbench-rail] > button,
+  [data-workbench-rail] > div > button {
+    border-radius: 6px;
+  }
+
+  [data-workbench-rail] button[aria-current="page"] {
+    background: color-mix(in srgb, var(--color-text-primary) 9%, transparent);
+  }
+}
+
+@media (forced-colors: active) {
+  [data-skin="classic"] [data-nav-card][data-collapsed="true"] [data-workbench-rail] button[aria-current="page"] {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
   }
 }
 
