@@ -207,8 +207,19 @@ test("命令夹具：本会话允许 ls 后 ls 不弹卡、ls -la 再弹卡；ru
 
     await sendComposer(window, composer, "run bash ls")
     await expect(allowSession).toBeVisible({ timeout: 20_000 })
+    // Only live approval is shown as waiting. The ledger cannot disclose output before execution.
+    const ledgerToggle = window.getByTestId("run-ledger-toggle")
+    await ledgerToggle.click()
+    const commands = window.getByTestId("run-ledger-group").and(window.locator('[data-kind="command"]'))
+    await commands.getByRole("button", { name: /命令/ }).click()
+    const waiting = commands.getByTestId("run-ledger-row")
+    await expect(waiting.getByText("待审批", { exact: true })).toBeVisible()
+    await expect(waiting).not.toHaveAttribute("aria-expanded", /.+/)
+    await expect(commands.getByTestId("run-ledger-command-output")).toHaveCount(0)
     await allowSession.click({ timeout: 8_000, force: true })
     await waitRanCount(window, "ls", 1)
+    await expect(waiting.getByText("通过", { exact: true })).toBeVisible()
+    await window.getByTestId("run-ledger-rail").getByRole("button", { name: "关闭账本" }).click()
 
     // 同一条完全相同的命令：不弹卡直接（假）执行。
     await sendComposer(window, composer, "run bash ls")

@@ -733,10 +733,16 @@ test("本轮账本按真实命令状态显示，输出可用键盘开合", async
     await commands.getByRole("button").click()
     const allRows = commands.getByTestId("run-ledger-row")
     await expect(allRows).toHaveCount(6)
-    for (const status of ["待审批", "未返回结果", "未执行"]) {
-      const row = allRows.filter({ has: page.getByText(status, { exact: true }) })
-      await expect(row).toHaveCount(1)
-      await expect(row).toBeVisible()
+    // Cold history seals a previously pending approval; only a live turn may look actionable.
+    await expect(commands.getByText("待审批", { exact: true })).toHaveCount(0)
+    await expect(commands.getByText("未执行", { exact: true })).toHaveCount(2)
+    for (const [command, status] of [
+      ["echo fixture-approval", "未执行"],
+      ["echo fixture-denied", "未执行"],
+      ["echo fixture-pending", "未返回结果"]
+    ]) {
+      const row = allRows.filter({ hasText: command })
+      await expect(row.getByText(status, { exact: true })).toBeVisible()
       await expect(row).not.toHaveAttribute("aria-expanded", /.+/)
       expect(await row.evaluate((el) => el.tagName)).toBe("DIV")
     }
