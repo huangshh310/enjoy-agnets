@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { useQuery } from "@tanstack/react-query"
-import { RiArrowRightLine, RiFolderOpenLine, RiMessage3Line, RiShieldCheckLine, RiSparklingLine } from "@remixicon/react"
+import { RiArrowRightLine, RiArrowUpLine, RiFolderOpenLine, RiMessage3Line, RiShieldCheckLine } from "@remixicon/react"
 import type { SessionSummary } from "@enjoy-agents/ipc-contract"
+import { AppMark } from "@renderer/components/brand/app-mark"
+import { ProjectHomeBackdrop } from "./project-home-backdrop"
 import { useChatStore } from "@renderer/stores/chat-store"
 import { useT } from "@renderer/i18n"
 import { getIde, hasIde } from "@renderer/lib/ide"
@@ -22,16 +24,20 @@ export function ProjectHome() {
   const workspaceId = useChatStore((state) => state.workspaceId)
   if (!workspaceId) {
     return (
-      <div data-testid="project-home" className="grid min-h-0 flex-1 place-items-center px-6 text-center">
-        <div>
-          <h1 className="text-title-3-semibold">{t("chat.projectHome")}</h1>
-          <p className="mt-2 text-caption-1-regular text-text-secondary">{t("chat.projectHomeNoProject")}</p>
-          <button type="button" onClick={() => void openFolder()} className="focus-ring mx-auto mt-4 flex items-center gap-2 rounded-md bg-background-secondary-default px-3 py-2">
-            <RiFolderOpenLine className="size-4" aria-hidden />
-            {t("chat.openFolder")}
-          </button>
+      <main data-testid="project-home" className={surfaceClass}>
+        <ProjectHomeBackdrop />
+        <div className="relative grid min-h-full place-items-center px-5 py-8">
+          <div className="project-home-hero text-center">
+            <AppMark size={40} className="mx-auto mb-4" />
+            <h1 className={headingClass}>{t("chat.projectHomeTitle")}</h1>
+            <p className="mt-1.5 text-body-medium text-text-secondary">{t("chat.projectHomeNoProject")}</p>
+            <button type="button" onClick={() => void openFolder()} className="focus-ring mx-auto mt-6 flex h-9 items-center gap-2 rounded-md border border-border-button-default bg-background-primary-default px-3 text-caption-1-medium hover:bg-background-secondary-hover">
+              <RiFolderOpenLine className="size-4" aria-hidden />
+              {t("chat.openFolder")}
+            </button>
+          </div>
         </div>
-      </div>
+      </main>
     )
   }
   return <ProjectHomeWorkspace key={workspaceId} workspaceId={workspaceId} />
@@ -98,70 +104,82 @@ function ProjectHomeWorkspace({ workspaceId }: { workspaceId: string }) {
   }
 
   return (
-    <main data-testid="project-home" className="relative min-h-0 flex-1 overflow-y-auto bg-background-primary-default text-text-primary">
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-64 bg-[radial-gradient(ellipse_at_top,var(--color-accent-500),transparent_72%)] opacity-[0.085]" />
-      <div className="relative mx-auto flex max-w-3xl flex-col gap-6 px-5 py-8 sm:px-8 sm:py-12">
-        <div className="text-center">
-          <RiSparklingLine className="mx-auto mb-3 size-6 text-accent-500" aria-hidden />
-          {name ? <p className="mb-1 truncate text-caption-1-medium text-text-secondary">{name}</p> : null}
-          <h1 className="text-title-2-semibold">{t("chat.projectHomeTitle")}</h1>
-        </div>
-        <form onSubmit={(event) => void start(event)} className="rounded-lg border border-separator-border bg-background-primary-default p-3 focus-within:border-border-focus-ring">
-          <textarea
-            aria-label={t("chat.projectHomePrompt")}
-            placeholder={t("chat.projectHomePrompt")}
-            value={draft}
-            onChange={(event) => updateDraft(event.target.value)}
-            rows={2}
-            className="w-full resize-none bg-transparent p-1 text-body-regular outline-none"
-          />
-          <div className="flex justify-end">
-            <button type="submit" disabled={pending} className="focus-ring inline-flex items-center gap-2 rounded-md bg-background-secondary-default px-3 py-1.5 text-caption-1-medium disabled:opacity-60">
-              {t("chat.projectHomeCompose")}
-              <RiArrowRightLine className="size-4" aria-hidden />
-            </button>
+    <main data-testid="project-home" className={surfaceClass}>
+      <ProjectHomeBackdrop />
+      <div className={layoutClass}>
+        <div className="project-home-top mx-auto w-full max-w-[46rem]">
+          {sessions.isError ? <p role="status" className="text-caption-1-regular text-text-secondary">{t("chat.projectHomeUnavailable")}</p> : null}
+          {recent.length || pendingBySession.length ? (
+          <div data-testid="project-home-followups" className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-x-6 gap-y-2 [&>section]:max-w-80">
+            {recent.length ? (
+              <section aria-labelledby="project-home-recent">
+                <h2 id="project-home-recent" className="px-2 pb-1 pt-0.5 text-caption-2-medium text-text-secondary">{t("chat.projectHomeRecent")}</h2>
+                <ul className="max-h-[4.125rem] space-y-0.5 overflow-y-auto">
+                  {recent.map((item) => (
+                    <li key={item.id}>
+                      <button type="button" className={rowClass} onClick={() => void (async () => {
+                        if (await selectPersistedSession(item.id, workspaceId)) await navigate({ to: "/" })
+                      })()}>
+                        <RiMessage3Line className="size-4 shrink-0 text-text-secondary" aria-hidden />
+                        <span className="min-w-0 flex-1 truncate">{item.title}</span>
+                        <RiArrowRightLine className="size-3.5 shrink-0 text-text-secondary" aria-hidden />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+            {pendingBySession.length ? (
+              <section aria-labelledby="project-home-attention">
+                <h2 id="project-home-attention" className="px-2 pb-1 pt-0.5 text-caption-2-medium text-text-secondary">{t("chat.projectHomeAttention")}</h2>
+                <ul className="max-h-[4.125rem] space-y-0.5 overflow-y-auto">
+                  {pendingBySession.map((item) => (
+                    <li key={item.sessionId}>
+                      <button type="button" className={rowClass} onClick={() => void focusAttention({ sessionId: item.sessionId, workspaceId, kind: "pending_approval", navigate })}>
+                        <RiShieldCheckLine className="size-4 shrink-0 text-text-secondary" aria-hidden />
+                        <span className="min-w-0 flex-1 truncate">{item.sessionTitle || t("chat.projectHomeApproval")}</span>
+                        {item.sessionTitle ? <span className="shrink-0 text-caption-2-regular text-text-secondary">{t("chat.projectHomeApproval")}</span> : null}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
           </div>
-        </form>
-        {error ? <p role="status" className="text-caption-1-regular text-text-secondary">{t("chat.projectHomeComposeFailed")}</p> : null}
-        {sessions.isError ? <p role="status" className="text-caption-1-regular text-text-secondary">{t("chat.projectHomeUnavailable")}</p> : null}
-        <div className="grid gap-5 xl:grid-cols-2">
-          {recent.length ? (
-            <section aria-labelledby="project-home-recent">
-              <h2 id="project-home-recent" className="mb-2 text-caption-1-semibold">{t("chat.projectHomeRecent")}</h2>
-              <ul className="divide-y divide-separator-border rounded-md border border-separator-border">
-                {recent.map((item) => (
-                  <li key={item.id}>
-                    <button type="button" className={rowClass} onClick={() => void (async () => {
-                      if (await selectPersistedSession(item.id, workspaceId)) await navigate({ to: "/" })
-                    })()}>
-                      <RiMessage3Line className="size-4 shrink-0 text-text-secondary" aria-hidden />
-                      <span className="min-w-0 truncate">{item.title}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
           ) : null}
-          {pendingBySession.length ? (
-            <section aria-labelledby="project-home-attention">
-              <h2 id="project-home-attention" className="mb-2 text-caption-1-semibold">{t("chat.projectHomeAttention")}</h2>
-              <ul className="divide-y divide-separator-border rounded-md border border-separator-border">
-                {pendingBySession.map((item) => (
-                  <li key={item.sessionId}>
-                    <button type="button" className={rowClass} onClick={() => void focusAttention({ sessionId: item.sessionId, workspaceId, kind: "pending_approval", navigate })}>
-                      <RiShieldCheckLine className="size-4 shrink-0 text-text-secondary" aria-hidden />
-                      <span className="min-w-0 flex-1 truncate">{item.sessionTitle || t("chat.projectHomeApproval")}</span>
-                      {item.sessionTitle ? <span className="shrink-0 text-caption-2-regular text-text-secondary">{t("chat.projectHomeApproval")}</span> : null}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
+        </div>
+        <header data-testid="project-home-hero" className="project-home-hero flex min-w-0 flex-1 flex-col items-center justify-center gap-4 px-2 py-5 text-center">
+          <AppMark size={40} />
+          <h1 className={headingClass}>
+            {name ? t("chat.projectHomeProjectHeading", { name }) : t("chat.projectHomeTitle")}
+          </h1>
+        </header>
+        <div className="mx-auto w-full max-w-[46rem]">
+          {error ? <p role="status" className="mb-2 text-caption-1-regular text-text-secondary">{t("chat.projectHomeComposeFailed")}</p> : null}
+          <form data-testid="project-home-composer" onSubmit={(event) => void start(event)} className="project-home-tray rounded-xl border p-1">
+            <div className="project-home-composer rounded-lg border border-separator-border bg-background-primary-default p-2.5">
+              <textarea
+                aria-label={t("chat.projectHomePrompt")}
+                placeholder={t("chat.projectHomePrompt")}
+                value={draft}
+                onChange={(event) => updateDraft(event.target.value)}
+                rows={1}
+                className="block min-h-14 max-h-32 w-full resize-none [field-sizing:content] bg-transparent px-2 py-1.5 text-body-regular outline-none placeholder:text-text-secondary"
+              />
+              <div className="flex items-center justify-end">
+                <button type="submit" disabled={pending} aria-label={t("chat.projectHomeCompose")} title={t("chat.projectHomeCompose")} className="focus-ring grid size-8 place-items-center rounded-full bg-background-tertiary-default text-text-primary hover:bg-background-secondary-hover disabled:opacity-60">
+                  <RiArrowUpLine className="size-[18px]" aria-hidden />
+                </button>
+              </div>
+            </div>
+          </form>
         </div>
       </div>
     </main>
   )
 }
 
-const rowClass = "focus-ring flex w-full items-center gap-2 px-3 py-2 text-left text-caption-1-medium hover:bg-background-secondary-hover"
+const surfaceClass = "project-home-surface relative min-h-0 flex-1 overflow-y-auto text-text-primary"
+const layoutClass = "project-home-layout relative flex min-h-full flex-col px-3 sm:px-5"
+const headingClass = "text-title-1-regular tracking-tight"
+const rowClass = "focus-ring flex h-8 w-full min-w-0 items-center gap-2 rounded-md px-2 text-left text-caption-1-medium hover:bg-background-secondary-hover"

@@ -11,7 +11,7 @@ import { sendComposer } from "./send-composer"
 const output = join(process.cwd(), "test-results", "workbench-evidence")
 const wide = { width: 1100, height: 720, lang: "zh", theme: "light", mode: "normal-minimum" } as const
 const narrow = { width: 733, height: 480, lang: "en", theme: "dark", mode: "stub-stress" } as const
-type Fixture = typeof wide | typeof narrow
+type Fixture = Omit<typeof wide | typeof narrow, "lang"> & { lang: "zh" | "en" }
 const wideTitles = ["整理项目导航", "检查深色主题对比度", "优化工作台布局"]
 const narrowTitles = [
   "Inspect workspace navigation with a long title", "Validate permissions in a long-running session",
@@ -623,8 +623,31 @@ test("项目首页不把空会话当历史，起草进入新会话而不发送",
     await expect(page.getByTestId("chat-breadcrumb-project")).toHaveText("Orbit Studio")
     await page.getByTestId("rail-home").click()
     const home = page.getByTestId("project-home")
-    await expect(home.getByRole("heading", { name: "今天想做点什么？" })).toBeVisible()
+    await expect(home.getByRole("heading", { name: "想在 Orbit Studio 做什么？" })).toBeVisible()
     await expect(home.getByRole("heading", { name: "继续上次" })).toHaveCount(0)
+    await expect(home.getByTestId("project-home-followups")).toHaveCount(0)
+    const homeComposer = home.getByTestId("project-home-composer")
+    const scene = home.getByTestId("project-home-scene")
+    await expect(scene).toBeVisible()
+    await expect(scene).toHaveCSS("pointer-events", "none")
+    await expect.poll(async () => {
+      const [stage, form, heading] = await Promise.all([
+        home.boundingBox(), homeComposer.boundingBox(), home.getByRole("heading").boundingBox()
+      ])
+      return Boolean(stage && form && heading && form.width <= 738 &&
+        Math.abs(form.x + form.width / 2 - stage.x - stage.width / 2) < 2 &&
+        Math.abs(stage.y + stage.height - form.y - form.height - 16) < 3 &&
+        Math.abs(heading.y + heading.height / 2 - (stage.y + form.y) / 2) < 44)
+    }).toBe(true)
+    await page.setViewportSize({ width: 733, height: 480 })
+    await expect(homeComposer).toBeInViewport({ ratio: 1 })
+    await expect(home.getByRole("heading")).toBeInViewport({ ratio: 1 })
+    if (process.env.ENJOY_E2E_WORKBENCH_EVIDENCE === "1") {
+      mkdirSync(output, { recursive: true })
+      await forceTheme(page, "dark")
+      await capture(page, { ...narrow, lang: "zh" }, "project-home-empty")
+    }
+    await page.setViewportSize({ width: 1100, height: 720 })
     await page.getByTestId("rail-chat").click()
     await sendComposer(page, composer, "记录首页验证")
     await expect(page.getByText("stub-ok", { exact: false }).first()).toBeVisible()
@@ -643,7 +666,7 @@ test("项目首页不把空会话当历史，起草进入新会话而不发送",
       writeFileSync(join(output, "project-home-manifest.json"), JSON.stringify({
         checkout: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
         platform: process.platform,
-        shots: [wideHome, narrowHome]
+        shots: [wideHome, narrowHome, { ...narrow, lang: "zh", state: "project-home-empty", file: "zh-dark-733x480-project-home-empty.png" }]
       }, null, 2) + "\n")
       await page.setViewportSize({ width: 1100, height: 720 })
     }

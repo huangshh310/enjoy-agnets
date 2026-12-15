@@ -1,8 +1,9 @@
 /** 对话舞台、侧栏、作曲器、审批与空状态。 */
 export const zhChat = {
   projectHome: "项目首页",
-  projectHomeTitle: "今天想做点什么？",
-  projectHomePrompt: "描述你想在这个项目里做的事…",
+  projectHomeTitle: "今天想做什么？",
+  projectHomeProjectHeading: "想在 {name} 做什么？",
+  projectHomePrompt: "描述任务，使用新对话继续…",
   projectHomeCompose: "去新对话",
   projectHomeRecent: "继续上次",
   projectHomeAttention: "待我处理",

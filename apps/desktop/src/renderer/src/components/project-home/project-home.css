@@ -1,0 +1,60 @@
+.project-home-surface {
+  --project-home-paper: var(--color-background-primary-default);
+  --project-home-ink: color-mix(in srgb, var(--color-accent-600) 25%, transparent);
+  --project-home-tray-tone: color-mix(in oklab, var(--color-text-primary) 2%, var(--project-home-paper));
+  --project-home-tray-line: color-mix(in srgb, var(--color-text-primary) 3.5%, transparent);
+  background: var(--project-home-paper);
+  isolation: isolate;
+}
+
+.dark .project-home-surface {
+  --project-home-ink: color-mix(in srgb, var(--color-accent-400) 25%, transparent);
+  --project-home-tray-tone: color-mix(in oklab, var(--color-text-primary) 4%, var(--project-home-paper));
+  --project-home-tray-line: color-mix(in srgb, var(--color-text-primary) 7%, transparent);
+}
+
+/* Static adaptation of Synara’s shapeless Gradient option: ink above, clear around the task. */
+.project-home-scene {
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  background-image: radial-gradient(circle at center, var(--project-home-ink) 0.48px, transparent 0.86px);
+  background-size: 3px 3px;
+  mask-image:
+    radial-gradient(ellipse 45% 32% at 15% -5%, #000 0%, transparent 100%),
+    radial-gradient(ellipse 40% 30% at 60% 0%, #000c 0%, transparent 100%),
+    radial-gradient(ellipse 32% 27% at 100% 15%, #0009 0%, transparent 100%);
+}
+
+.project-home-layout {
+  padding-block: 12px 16px;
+}
+
+.project-home-hero h1 {
+  overflow-wrap: anywhere;
+}
+
+.project-home-top:empty {
+  display: none;
+}
+
+.project-home-tray {
+  background: var(--project-home-tray-tone);
+  border-color: var(--project-home-tray-line);
+}
+
+.project-home-composer:has(textarea:focus-visible) {
+  border-color: var(--color-text-secondary);
+}
+
+@media (max-height: 540px) {
+  .project-home-layout { padding-bottom: 12px; }
+}
+
+@media (forced-colors: active) {
+  .project-home-composer:has(textarea:focus-visible) { border-color: Highlight; }
+}
+
+@media (forced-colors: active), (prefers-contrast: more) {
+  .project-home-scene { display: none; }
+}
