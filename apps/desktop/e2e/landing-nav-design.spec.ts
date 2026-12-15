@@ -232,7 +232,18 @@ test("窄窗：审批和知识库加载失败不显示为空，重试取到真�
       ipcMain.handle("approvals.pending", () => ({ items: [], restoreSettled: true }))
     })
     await expect(page.getByTestId("inbox-layout")).toBeVisible()
-    await page.setViewportSize({ width: 1100, height: 720 })
+    for (const size of [{ width: 733, height: 480 }, { width: 1100, height: 720 }]) {
+      await page.setViewportSize(size)
+      const inbox = page.getByTestId("inbox-layout")
+      await expect.poll(async () => {
+        const [canvas, center] = await Promise.all([
+          page.getByTestId("secondary-page-main").boundingBox(),
+          inbox.getByRole("heading").boundingBox()
+        ])
+        if (!canvas || !center) return false
+        return Math.abs(center.y + center.height / 2 - canvas.y - canvas.height / 2) < 45
+      }).toBe(true)
+    }
     const filter = page.getByRole("searchbox", { name: "搜索收件箱" })
     await filter.fill("not-a-real-message")
     const empty = page.getByTestId("inbox-layout")

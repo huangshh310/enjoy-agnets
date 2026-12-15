@@ -3,7 +3,7 @@
  */
 import { useMemo } from "react"
 import { useNavigate } from "@tanstack/react-router"
-import { RiErrorWarningLine, RiEyeLine, RiShieldCheckLine } from "@remixicon/react"
+import { RiErrorWarningLine, RiEyeLine, RiInboxLine, RiShieldCheckLine } from "@remixicon/react"
 import { SecondaryPageShell, type SecondaryNavGroup } from "@renderer/components/app-pages/secondary-page-shell"
 import { useT } from "@renderer/i18n"
 import { InboxLayout } from "./feed/inbox-layout"
@@ -38,7 +38,7 @@ export function InboxPage() {
       breadcrumbTitle={navLabel(inbox.filter, t)}
       hideChrome
     >
-      <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex h-full min-h-0 flex-col">
         {approvalUnavailable ? (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-separator-border px-4 py-2 text-caption-1-regular text-text-secondary">
             <p role="status">
@@ -70,6 +70,7 @@ export function InboxPage() {
         ) : !approvalUnavailable ? (
           <section data-testid="inbox-layout" className="grid min-h-0 flex-1 place-items-center px-6 py-8">
             <div className="max-w-sm space-y-2 text-center">
+              <RiInboxLine aria-hidden className="mx-auto mb-3 size-6 text-text-secondary" />
               <h2 tabIndex={-1} data-testid="page-inbox" id="inbox-empty-heading" className="text-title-3-medium text-text-primary">
                 {t(inbox.search.trim() ? "pages.inbox.emptySearch" : "pages.inbox.empty")}
               </h2>
@@ -87,7 +88,7 @@ export function InboxPage() {
                   {t("common.clearSearch")}
                 </button>
               ) : (
-                <p className="text-caption-1-regular text-text-secondary">{t("pages.inbox.emptyHint")}</p>
+                <p className="text-balance text-caption-1-regular text-text-secondary">{t("pages.inbox.emptyHint")}</p>
               )}
             </div>
           </section>
