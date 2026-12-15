@@ -106,7 +106,7 @@ function makeWorkspace(withGit: boolean): string {
   return ws
 }
 
-async function launch(lang: Lang, workspace: string) {
+async function launch(lang: Lang, workspace: string, nativeWindow = false) {
   const app = await relaunchElectron({
     ...process.env,
     ENJOY_E2E_STUB: "1",
@@ -116,7 +116,7 @@ async function launch(lang: Lang, workspace: string) {
     ENJOY_E2E_USERDATA: mkdtempSync(join(tmpdir(), "enjoy-e2e-rwd-ud-"))
   })
   const page = await firstWindow(app)
-  await page.setViewportSize({ width: 1440, height: 900 })
+  if (!nativeWindow) await page.setViewportSize({ width: 1440, height: 900 })
   return { app, page }
 }
 
@@ -167,6 +167,26 @@ async function shots(page: Page, name: string) {
 async function expectFooter(page: Page, dialog: Locator, tag: string, labels: readonly string[], variants: string[]) {
   const footer = dialog.locator('[data-slot="dialog-footer"] button')
   for (const size of [{ width: 1440, height: 900 }, { width: 733, height: 480 }]) {
+    const domState = async () => page.evaluate(() => {
+      const modal = document.querySelector('[data-testid="rewind-dialog"]')
+      const active = document.activeElement
+      return {
+        viewport: [innerWidth, innerHeight],
+        modal: modal ? {
+          state: modal.getAttribute("data-state"),
+          kind: modal.getAttribute("data-state-kind"),
+          role: modal.getAttribute("role"),
+          hiddenAncestor: Boolean(modal.closest('[aria-hidden="true"], [inert], [hidden]')),
+          display: getComputedStyle(modal).display,
+          visibility: getComputedStyle(modal).visibility,
+          buttons: modal.querySelectorAll('[data-slot="dialog-footer"] button').length
+        } : null,
+        active: active?.getAttribute("data-testid") ?? active?.tagName,
+        chat: Boolean(document.querySelector('[data-testid="chat-conversation"]')),
+        turnActions: document.querySelectorAll('[data-testid="message-more"]').length
+      }
+    })
+    const before = await domState()
     await page.setViewportSize(size)
     await page.waitForTimeout(250)
     const info = await footer.evaluateAll((els) =>
@@ -177,6 +197,15 @@ async function expectFooter(page: Page, dialog: Locator, tag: string, labels: re
         })
         .sort((a, b) => a.x - b.x)
     )
+    if (info.length !== labels.length) {
+      const diagnostic = JSON.stringify({ before, after: await domState() })
+      console.log(`REWIND_RESIZE ${tag} ${size.width} ${diagnostic}`)
+      await test.info().attach(`rewind-${tag}-${size.width}`, {
+        body: diagnostic,
+        contentType: "application/json"
+      })
+      await page.screenshot({ path: test.info().outputPath(`rewind-${tag}-${size.width}.png`) })
+    }
     expect.soft(info.map((b) => b.text), `${tag} ${size.width} button labels left→right`).toEqual([...labels])
     expect.soft(info.map((b) => b.variant), `${tag} ${size.width} button variants`).toEqual(variants)
     for (const b of info) {
@@ -227,6 +256,64 @@ async function expectFirstStep(page: Page, dialog: Locator, lang: Lang, tag: str
   await expect(dialog.getByTestId("rewind-restore-files-checkbox")).not.toBeChecked()
   await expectFooter(page, dialog, tag, c.gitButtons, ["outline", "default"])
 }
+
+test("中文 Git 回退：原生窗口缩放保留确认弹窗及键盘焦点", async () => {
+  test.setTimeout(90_000)
+  const ws = makeWorkspace(true)
+  // 真实 Electron 内容尺寸；E2E 窗口的最小尺寸低于发行版。
+  const { app, page } = await launch("zh", ws, true)
+  try {
+    const native = await app.browserWindow(page)
+    async function resize(width: number, height: number) {
+      await native.evaluate((win, size) => {
+        if (win.isMaximized()) win.unmaximize()
+        win.setContentSize(size.width, size.height)
+      }, { width, height })
+      await expect.poll(() => native.evaluate((win) => win.getContentSize())).toEqual([width, height])
+      await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([width, height])
+    }
+    await resize(1320, 810)
+    await writeTurn(page)
+    const turns = await page.getByTestId("user-bubble").count()
+    const dialog = await openDialog(page, "zh")
+    const modal = page.getByTestId("rewind-dialog")
+    const footer = modal.locator('[data-slot="dialog-footer"] button')
+    async function checkAcrossResizes(kind: string, labels: readonly string[]) {
+      await modal.getByTestId("rewind-cancel").focus()
+      for (let cycle = 0; cycle < 3; cycle++) {
+        for (const [width, height] of [[733, 480], [1320, 810]] as const) {
+          await resize(width, height)
+          await expect(modal).toHaveAttribute("data-state-kind", kind)
+          await expect(dialog).toBeVisible()
+          await expect(footer).toHaveText([...labels])
+          await expect(modal.getByTestId("rewind-cancel")).toBeFocused()
+          for (const el of await footer.all()) {
+            const box = await el.boundingBox()
+            expect(box).not.toBeNull()
+            expect(box!.x).toBeGreaterThanOrEqual(0)
+            expect(box!.y).toBeGreaterThanOrEqual(0)
+            expect(box!.x + box!.width).toBeLessThanOrEqual(width)
+            expect(box!.y + box!.height).toBeLessThanOrEqual(height)
+          }
+        }
+      }
+    }
+    await checkAcrossResizes("confirm", COPY.zh.gitButtons)
+    await overrideRestore(app, { ok: false, code: "CHECKPOINT_CONFIRM_REQUIRED", untrackedToDelete: [] })
+    await confirmWithFiles(dialog, "zh")
+    await expect(modal).toHaveAttribute("data-state-kind", "untracked")
+    await checkAcrossResizes("untracked", COPY.zh.untrackedButtons)
+    await page.keyboard.press("Escape")
+    await expect(modal).toHaveCount(0)
+    await expect(page.getByTestId("user-bubble")).toHaveCount(turns)
+    expect(existsSync(stubPath(ws))).toBe(true)
+    await openDialog(page, "zh")
+    await expect(modal).toHaveAttribute("data-state-kind", "confirm")
+    await expect(modal.getByTestId("rewind-restore-files-checkbox")).not.toBeChecked()
+  } finally {
+    await closeForRelaunch(app)
+  }
+})
 
 for (const lang of ["zh", "en"] as const) {
   const c = COPY[lang]
