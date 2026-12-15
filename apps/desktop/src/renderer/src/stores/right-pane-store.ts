@@ -9,7 +9,6 @@ import { openToolState } from "@renderer/components/ai-chat/right-pane/open-tool
 type RightPaneStore = {
   tabs: RightPaneTab[]
   activeId: string | null
-  instanceCounts: Partial<Record<RightPaneKind, number>>
   /** 审查作用域：改动条打开时写入，避免锁死空的「上一轮」。 */
   reviewScope: ReviewScope
   openTool: (kind: RightPaneKind, options?: { forceNew?: boolean; url?: string }) => void
@@ -26,15 +25,9 @@ function nextTabId(kind: RightPaneKind): string {
 export const useRightPaneStore = create<RightPaneStore>((set, get) => ({
   tabs: [],
   activeId: null,
-  instanceCounts: {},
   reviewScope: "uncommitted",
   openTool: (kind, options) => {
-    const { tabs, instanceCounts } = get()
-    const ordinal = tabs.some((tab) => tab.kind === kind) ? (instanceCounts[kind] ?? 0) + 1 : 1
-    const next = openToolState(tabs, kind, options, nextTabId(kind), ordinal)
-    set(next.tabs.length !== tabs.length
-      ? { ...next, instanceCounts: { ...instanceCounts, [kind]: ordinal } }
-      : next)
+    set(openToolState(get().tabs, kind, options, nextTabId(kind)))
   },
   closeTab: (id) => {
     const tabs = get().tabs.filter((tab) => tab.id !== id)
@@ -44,5 +37,5 @@ export const useRightPaneStore = create<RightPaneStore>((set, get) => ({
   },
   setActiveId: (activeId) => set({ activeId }),
   setReviewScope: (reviewScope) => set({ reviewScope }),
-  reset: () => set({ tabs: [], activeId: null, instanceCounts: {}, reviewScope: "uncommitted" })
+  reset: () => set({ tabs: [], activeId: null, reviewScope: "uncommitted" })
 }))

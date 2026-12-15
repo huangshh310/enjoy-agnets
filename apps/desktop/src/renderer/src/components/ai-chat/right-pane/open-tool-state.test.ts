@@ -31,14 +31,3 @@ test("opens context inspector tab", () => {
   assert.equal(next.activeId, "context-1")
   assert.equal(next.tabs[0]?.kind, "context")
 })
-
-test("a new duplicate has a stable label ordinal; reopening an existing tool retains it", () => {
-  const first = openToolState([], "terminal", undefined, "first")
-  const second = openToolState(first.tabs, "terminal", { forceNew: true }, "second", 2)
-  assert.equal(second.tabs[0]?.ordinal, undefined)
-  assert.equal(second.tabs[1]?.ordinal, 2)
-  const remaining = second.tabs.filter((tab) => tab.id !== "first")
-  const reopened = openToolState(remaining, "terminal", undefined, "unused", 3)
-  assert.equal(reopened.activeId, "second")
-  assert.equal(reopened.tabs[0]?.ordinal, 2)
-})

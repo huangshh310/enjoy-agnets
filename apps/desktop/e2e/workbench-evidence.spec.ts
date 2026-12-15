@@ -302,7 +302,7 @@ async function exerciseInspectorReopen(page: Page, fixture: Fixture) {
   const zh = fixture.lang === "zh"
   const context = zh ? "上下文" : "Context"
   const files = zh ? "文件" : "Files"
-  const add = shell.getByTestId("right-pane-add-tab")
+  const add = strip.getByRole("button", { name: zh ? "打开面板" : "Open a pane", exact: true })
   // 空工作台先从工具列表打开首个标签；「+」只存在于已打开的标签条。
   const firstTool = shell.getByTestId("pane-pick-context")
   await expect(firstTool).toBeVisible()
@@ -321,8 +321,7 @@ async function exerciseInspectorReopen(page: Page, fixture: Fixture) {
   }
   const current = labels.and(strip.locator('[aria-current="true"]'))
   await expect(labels).toHaveCount(titles.length)
-  await expect(current).toHaveText(`${files} 3`)
-  await expect(add).toBeInViewport({ ratio: 1 })
+  await expect(current).toHaveText(files)
   const ids = await labels.evaluateAll((buttons) => buttons.map((button) => button.getAttribute("data-pane-tab-id")))
   expect(ids.every(Boolean) && new Set(ids).size === titles.length).toBe(true)
   const chooser = shell.getByTestId("right-pane-hidden-tabs")

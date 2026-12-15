@@ -1237,7 +1237,6 @@ export const enChat = {
   paneFiles: "Files",
   paneFilesHint: "Project tree and file preview",
   closePane: "Close {name}",
-  paneInstanceLabel: "{name} {n}",
   hiddenPaneTabs: "Hidden pane tabs",
   openPane: "Open a pane",
   restoreWidth: "Restore panel width",
