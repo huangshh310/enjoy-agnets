@@ -677,7 +677,9 @@ test("项目首页不把空会话当历史，起草进入新会话而不发送",
     await expect(composer).toHaveValue("旧会话保留的草稿")
     await page.getByTestId("rail-home").click()
     await expect(home.getByRole("textbox")).toHaveValue("只起草新的会话")
-    await home.getByRole("button", { name: "去新对话", exact: true }).click()
+    const continueDraft = home.getByRole("button", { name: "去新对话", exact: true })
+    await expect(continueDraft).toHaveText("去新对话")
+    await continueDraft.click()
     await expect(home).toHaveCount(0)
     await expect(composer).toHaveValue("只起草新的会话")
     await expect(page.getByTestId("user-bubble")).toHaveCount(0)
@@ -706,6 +708,25 @@ test("项目首页待办只导航到原待审批，不替用户决定", async ()
     await expect(approval).toBeHidden()
     expect(existsSync(stubPath(workspace))).toBe(false)
     await home.getByRole("textbox").fill("保留首页草稿")
+    await expect(home.getByRole("region", { name: "继续上次" }).getByRole("button").first()).toBeVisible()
+    const continueDraft = home.getByRole("button", { name: "去新对话", exact: true })
+    await expect(continueDraft).toHaveText("去新对话")
+    if (process.env.ENJOY_E2E_WORKBENCH_EVIDENCE === "1") {
+      mkdirSync(output, { recursive: true })
+      await forceTheme(page, "light")
+      const wideDraft = await capture(page, wide, "project-home-pending-draft")
+      await page.setViewportSize({ width: 733, height: 480 })
+      await forceTheme(page, "dark")
+      await expect(continueDraft).toBeInViewport({ ratio: 1 })
+      await expect(attention.getByRole("button")).toBeInViewport({ ratio: 1 })
+      const narrowDraft = await capture(page, { ...narrow, lang: "zh" }, "project-home-pending-draft")
+      writeFileSync(join(output, "project-home-pending-manifest.json"), JSON.stringify({
+        checkout: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
+        platform: process.platform,
+        shots: [wideDraft, narrowDraft]
+      }, null, 2) + "\n")
+      await page.setViewportSize({ width: 1100, height: 720 })
+    }
     await attention.getByRole("button").click()
     await expect(home).toHaveCount(0)
     await expect(approval).toBeVisible()

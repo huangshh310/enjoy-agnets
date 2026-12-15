@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { useQuery } from "@tanstack/react-query"
-import { RiArrowRightLine, RiArrowUpLine, RiFolderOpenLine, RiMessage3Line, RiShieldCheckLine } from "@remixicon/react"
+import { RiArrowRightLine, RiFolderOpenLine, RiMessage3Line, RiShieldCheckLine } from "@remixicon/react"
 import type { SessionSummary } from "@enjoy-agents/ipc-contract"
 import { AppMark } from "@renderer/components/brand/app-mark"
 import { ProjectHomeBackdrop } from "./project-home-backdrop"
@@ -110,7 +110,7 @@ function ProjectHomeWorkspace({ workspaceId }: { workspaceId: string }) {
         <div className="project-home-top mx-auto w-full max-w-[46rem]">
           {sessions.isError ? <p role="status" className="text-caption-1-regular text-text-secondary">{t("chat.projectHomeUnavailable")}</p> : null}
           {recent.length || pendingBySession.length ? (
-          <div data-testid="project-home-followups" className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-x-6 gap-y-2 [&>section]:max-w-80">
+          <div data-testid="project-home-followups" className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10.5rem),1fr))] gap-x-6 gap-y-2 [&>section]:max-w-80">
             {recent.length ? (
               <section aria-labelledby="project-home-recent">
                 <h2 id="project-home-recent" className="px-2 pb-1 pt-0.5 text-caption-2-medium text-text-secondary">{t("chat.projectHomeRecent")}</h2>
@@ -167,8 +167,9 @@ function ProjectHomeWorkspace({ workspaceId }: { workspaceId: string }) {
                 className="block min-h-14 max-h-32 w-full resize-none [field-sizing:content] bg-transparent px-2 py-1.5 text-body-regular outline-none placeholder:text-text-secondary"
               />
               <div className="flex items-center justify-end">
-                <button type="submit" disabled={pending} aria-label={t("chat.projectHomeCompose")} title={t("chat.projectHomeCompose")} className="focus-ring grid size-8 place-items-center rounded-full bg-background-tertiary-default text-text-primary hover:bg-background-secondary-hover disabled:opacity-60">
-                  <RiArrowUpLine className="size-[18px]" aria-hidden />
+                <button type="submit" disabled={pending} className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-full bg-background-tertiary-default px-3 text-caption-1-medium text-text-primary hover:bg-background-secondary-hover disabled:opacity-60">
+                  {t("chat.projectHomeCompose")}
+                  <RiArrowRightLine className="size-4" aria-hidden />
                 </button>
               </div>
             </div>
