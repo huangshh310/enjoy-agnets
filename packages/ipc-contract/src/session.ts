@@ -46,7 +46,8 @@ export const SessionSummary = z.object({
   workflowStatus: SessionWorkflowStatus.nullable().optional(),
   goal: z.string().nullable().optional(),
   recap: z.string().nullable().optional(),
-  relativeTime: z.string().optional()
+  relativeTime: z.string().optional(),
+  hasUserMessages: z.boolean().optional()
 })
 export type SessionSummary = z.infer<typeof SessionSummary>
 

@@ -1,6 +1,7 @@
 /**
  * 第一张卡右侧情境栏：Chat 为会话树，其它模块读 module-nav-store。
  */
+import { useNavigate, useRouterState } from "@tanstack/react-router"
 import { AiChatSidebar } from "@renderer/components/ai-chat/ai-chat-sidebar"
 import { SidebarUserCard } from "@renderer/components/ai-chat/sidebar/sidebar-user-card"
 import {
@@ -15,6 +16,8 @@ import { ModuleNav } from "./module-nav"
 
 export function ContextColumn({ isChat }: { isChat: boolean }) {
   const t = useT()
+  const navigate = useNavigate()
+  const fromHome = useRouterState({ select: (state) => state.location.pathname === "/project-home" })
   const userName = useChatStore((state) => state.userName)
   const repositories = useChatStore((state) => state.repositories)
   const expandedIds = useChatStore((state) => state.expandedIds)
@@ -32,8 +35,14 @@ export function ContextColumn({ isChat }: { isChat: boolean }) {
         expandedIds={expandedIds}
         sessionId={sessionId}
         onToggleExpanded={toggleExpanded}
-        onSelectSession={(id, opts) => void selectSessionFromSidebarClick(id, opts)}
-        onNewSession={() => void startPersistedSession()}
+        onSelectSession={(id, opts) => {
+          if (fromHome) void navigate({ to: "/" })
+          void selectSessionFromSidebarClick(id, opts)
+        }}
+        onNewSession={() => {
+          if (fromHome) void navigate({ to: "/" })
+          void startPersistedSession()
+        }}
         onOpenWorkspace={() => void openFolder()}
         formatTime={(timestamp) => formatNodeTime(timestamp, t)}
       />

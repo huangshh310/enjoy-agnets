@@ -1,5 +1,15 @@
 /** 对话舞台、侧栏、作曲器、审批与空状态。 */
 export const zhChat = {
+  projectHome: "项目首页",
+  projectHomeTitle: "今天想做点什么？",
+  projectHomePrompt: "描述你想在这个项目里做的事…",
+  projectHomeCompose: "去新对话",
+  projectHomeRecent: "继续上次",
+  projectHomeAttention: "待我处理",
+  projectHomeApproval: "需要审批",
+  projectHomeUnavailable: "暂时无法读取最近会话",
+  projectHomeComposeFailed: "未能打开新对话，你写的内容还在这里。",
+  projectHomeNoProject: "打开一个项目后即可开始。",
   newAgent: "新对话",
   errorDismissPersistFailed: "提示已关，但没记住，重启后可能还会出现。",
   kanbanTitle: "看板",

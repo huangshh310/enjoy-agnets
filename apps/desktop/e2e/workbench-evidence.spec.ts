@@ -1,10 +1,10 @@
 /** 只拍隔离的 Electron 夹具。正常最小视口和放宽下限的压力视口不是同一种验收。 */
 import { execFileSync } from "node:child_process"
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { expect, test, type Locator, type Page } from "@playwright/test"
-import { closeForRelaunch, firstWindow, relaunchElectron } from "./approval-restart-helpers"
+import { bootPendingApproval, closeForRelaunch, firstWindow, relaunchElectron, stubPath } from "./approval-restart-helpers"
 import { forceTheme } from "./base-p0-1-launch"
 import { sendComposer } from "./send-composer"
 
@@ -598,4 +598,105 @@ test("工作台云端验收：中文项目和会话、英文深色键盘关闭�
     shots
   }
   writeFileSync(join(output, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n")
+})
+
+test("项目首页不把空会话当历史，起草进入新会话而不发送", async () => {
+  test.setTimeout(100_000)
+  const root = mkdtempSync(join(tmpdir(), "enjoy-project-home-"))
+  const profile = join(root, "profile")
+  const workspace = join(root, "Orbit Studio")
+  mkdirSync(profile)
+  mkdirSync(workspace)
+  const app = await relaunchElectron({
+    ...process.env,
+    ENJOY_E2E_STUB: "1",
+    ENJOY_E2E_CHAT_READY: "key",
+    ENJOY_E2E_LANG: "zh",
+    ENJOY_E2E_USERDATA: profile,
+    ENJOY_DEV_USERDATA: "",
+    ENJOY_E2E_WORKSPACE: workspace
+  })
+  try {
+    const page = await firstWindow(app)
+    await page.setViewportSize({ width: 1100, height: 720 })
+    const composer = page.getByTestId("composer-input")
+    await expect(page.getByTestId("chat-breadcrumb-project")).toHaveText("Orbit Studio")
+    await page.getByTestId("rail-home").click()
+    const home = page.getByTestId("project-home")
+    await expect(home.getByRole("heading", { name: "今天想做点什么？" })).toBeVisible()
+    await expect(home.getByRole("heading", { name: "继续上次" })).toHaveCount(0)
+    await page.getByTestId("rail-chat").click()
+    await sendComposer(page, composer, "记录首页验证")
+    await expect(page.getByText("stub-ok", { exact: false }).first()).toBeVisible()
+    await composer.fill("旧会话保留的草稿")
+    await page.getByTestId("rail-home").click()
+    await expect(home.getByRole("heading", { name: "继续上次" })).toBeVisible()
+    if (process.env.ENJOY_E2E_WORKBENCH_EVIDENCE === "1") {
+      mkdirSync(output, { recursive: true })
+      await forceTheme(page, "light")
+      const wideHome = await capture(page, wide, "project-home")
+      await page.setViewportSize({ width: 733, height: 480 })
+      await forceTheme(page, "dark")
+      const narrowFile = "zh-dark-733x480-project-home.png"
+      await page.screenshot({ path: join(output, narrowFile), animations: "disabled" })
+      const narrowHome = { ...narrow, lang: "zh", state: "project-home", file: narrowFile }
+      writeFileSync(join(output, "project-home-manifest.json"), JSON.stringify({
+        checkout: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
+        platform: process.platform,
+        shots: [wideHome, narrowHome]
+      }, null, 2) + "\n")
+      await page.setViewportSize({ width: 1100, height: 720 })
+    }
+    const recent = home.locator('section[aria-labelledby="project-home-recent"]').getByRole("button").first()
+    const previousTitle = await recent.innerText()
+    await home.getByRole("textbox").fill("只起草新的会话")
+    await page.getByTestId("rail-chat").click()
+    await expect(composer).toHaveValue("旧会话保留的草稿")
+    await page.getByTestId("rail-home").click()
+    await expect(home.getByRole("textbox")).toHaveValue("只起草新的会话")
+    await home.getByRole("button", { name: "去新对话", exact: true }).click()
+    await expect(home).toHaveCount(0)
+    await expect(composer).toHaveValue("只起草新的会话")
+    await expect(page.getByTestId("user-bubble")).toHaveCount(0)
+    await page.getByTestId("rail-home").click()
+    await expect(home.getByRole("textbox")).toHaveValue("")
+    await home.getByRole("button", { name: previousTitle, exact: true }).click()
+    await expect(composer).toHaveValue("旧会话保留的草稿")
+    await expect(page.getByTestId("user-bubble")).toHaveCount(1)
+  } finally {
+    await closeForRelaunch(app)
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test("项目首页待办只导航到原待审批，不替用户决定", async () => {
+  test.setTimeout(90_000)
+  const { app, userData, workspace } = await bootPendingApproval()
+  try {
+    const page = await firstWindow(app)
+    await page.setViewportSize({ width: 1100, height: 720 })
+    const approval = page.getByTestId("permission-dock")
+    await page.getByTestId("rail-home").click()
+    const home = page.getByTestId("project-home")
+    const attention = home.getByRole("region", { name: "待我处理" })
+    await expect(attention.getByRole("button")).toHaveCount(1)
+    await expect(approval).toBeHidden()
+    expect(existsSync(stubPath(workspace))).toBe(false)
+    await home.getByRole("textbox").fill("保留首页草稿")
+    await attention.getByRole("button").click()
+    await expect(home).toHaveCount(0)
+    await expect(approval).toBeVisible()
+    await expect(approval).toContainText("e2e-stub.txt")
+    expect(existsSync(stubPath(workspace))).toBe(false)
+    await page.getByTestId("approval-deny").click()
+    await expect(page.getByText("已拒绝，本次未执行", { exact: true }).first()).toBeVisible()
+    await page.getByTestId("rail-home").click()
+    await expect(attention).toHaveCount(0)
+    await expect(home.getByRole("textbox")).toHaveValue("保留首页草稿")
+    expect(existsSync(stubPath(workspace))).toBe(false)
+  } finally {
+    await closeForRelaunch(app)
+    rmSync(userData, { recursive: true, force: true })
+    rmSync(workspace, { recursive: true, force: true })
+  }
 })

@@ -4,6 +4,7 @@ import { isOverlayModule, isWorkModule, matchAppModule, pathForWorkModule } from
 
 test("工作模块按前缀命中", () => {
   assert.equal(matchAppModule("/"), "chat")
+  assert.equal(matchAppModule("/project-home"), "home")
   assert.equal(matchAppModule("/knowledge"), "knowledge")
   assert.equal(matchAppModule("/workflows"), "workflows")
   assert.equal(matchAppModule("/media"), "media")
@@ -27,6 +28,7 @@ test("Inbox / Settings 是叠加模块，包含 Observability", () => {
 
 test("工作模块路径表完整", () => {
   assert.equal(pathForWorkModule("chat"), "/")
+  assert.equal(pathForWorkModule("home"), "/project-home")
   assert.equal(pathForWorkModule("knowledge"), "/knowledge")
   assert.equal(pathForWorkModule("mcp"), "/mcp")
   assert.equal(pathForWorkModule("skills"), "/skills")

@@ -8,7 +8,8 @@ export async function listSessions(workspaceId: string): Promise<SessionSummary[
   const rows = getDatabase()
     .prepare(
       `SELECT id, workspace_id as workspaceId, title, created_at as createdAt, updated_at as updatedAt,
-              flagged, workflow_status as workflowStatus, goal, recap
+              flagged, workflow_status as workflowStatus, goal, recap,
+              EXISTS (SELECT 1 FROM messages WHERE messages.session_id = sessions.id AND role = 'user') AS hasUserMessages
        FROM sessions WHERE workspace_id = ? AND archived_at IS NULL ORDER BY updated_at DESC`
     )
     .all(workspaceId) as Array<{
@@ -21,6 +22,7 @@ export async function listSessions(workspaceId: string): Promise<SessionSummary[
     workflowStatus: string | null
     goal: string | null
     recap: string | null
+    hasUserMessages: number
   }>
 
   return rows.map((r) => ({
@@ -32,7 +34,8 @@ export async function listSessions(workspaceId: string): Promise<SessionSummary[
     flagged: Boolean(r.flagged),
     workflowStatus: (r.workflowStatus as SessionSummary["workflowStatus"]) ?? null,
     goal: r.goal ?? null,
-    recap: r.recap ?? null
+    recap: r.recap ?? null,
+    hasUserMessages: Boolean(r.hasUserMessages)
   }))
 }
 
