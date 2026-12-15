@@ -27,6 +27,8 @@ export function ModuleNav() {
       <label className="relative mb-1.5 flex h-8 items-center gap-2 rounded-md border border-border-button-default/60 bg-background-secondary-default px-2.5 focus-within:border-text-tertiary focus-within:bg-background-primary-default">
         <RiSearchLine className="size-4 shrink-0 text-text-tertiary" aria-hidden />
         <input
+          id="module-nav-search"
+          aria-label={placeholder}
           type="search"
           value={query}
           onChange={(event) => onSearchChange?.(event.target.value)}
@@ -36,7 +38,11 @@ export function ModuleNav() {
         {query ? (
           <button
             type="button"
-            onClick={() => onSearchChange?.("")}
+            aria-label={t("common.clearSearch")}
+            onClick={() => {
+              onSearchChange?.("")
+              document.getElementById("module-nav-search")?.focus()
+            }}
             className="rounded p-0.5 text-text-tertiary hover:bg-background-secondary-hover hover:text-text-primary"
           >
             <RiCloseLine className="size-3.5" />

@@ -1,5 +1,9 @@
 /** Inbox: Attention archive, not seeded chrome. */
 export const enInboxPages = {
+  emptySearch: "No messages match this search",
+  retryApprovals: "Retry",
+  approvalsLoading: "Checking approvals…",
+  approvalsUnavailable: "Couldn’t refresh approvals.",
   searchPlaceholder: "Search inbox",
   thoughtSeconds: "Thought for {n}s",
   navGroup: "Inbox",

@@ -42,6 +42,7 @@ export function useKnowledgePage() {
   const [rerank, setRerank] = useState(false)
   const [isSearching, setIsSearching] = useState(false)
   const [hasSearched, setHasSearched] = useState(false)
+  const [searchError, setSearchError] = useState(false)
   const [defaultLensId, setDefaultLensIdState] = useState<string | null>(null)
   const [disabledLensIds, setDisabledLensIds] = useState<Set<string>>(new Set())
   const appliedDefaultLens = useRef(false)
@@ -151,7 +152,9 @@ export function useKnowledgePage() {
   ) {
     if (!workspaceId || !nextQuery.trim() || isSearching) return
     setIsSearching(true)
-    setHasSearched(true)
+    setHasSearched(false)
+    setSearchError(false)
+    setHits([])
     try {
       const result = (await getIde().knowledge.search({
         workspaceId,
@@ -166,7 +169,10 @@ export function useKnowledgePage() {
         selectedPath: folder
       })
       setHits(filtered)
+      setHasSearched(true)
       setRecentCitations((prev) => mergeRecentHits(filtered, prev))
+    } catch {
+      setSearchError(true)
     } finally {
       setIsSearching(false)
     }
@@ -259,6 +265,12 @@ export function useKnowledgePage() {
     setRerank,
     isSearching,
     hasSearched,
+    searchError,
+    sourcesUnavailable: !workspaceId || !hasIde() || sourcesQuery.data === undefined ||
+      (sourcesQuery.isError && sources.length === 0),
+    sourcesError: sourcesQuery.isError,
+    sourcesLoading: Boolean(workspaceId) && hasIde() && sourcesQuery.isPending,
+    retrySources: sourcesQuery.refetch,
     sources,
     documents,
     documentsError,

@@ -189,3 +189,71 @@ async function expectNoPointerFrame(row: Locator, height: number) {
   })
   for (const sample of frames) expect(sample).toEqual(["none", "0px", "none", "none", "none", height])
 }
+
+test("窄窗：审批和知识库加载失败不显示为空，重试取到真实空结果", async () => {
+  test.setTimeout(90_000)
+  test.skip(!existsSync(mainEntry), "out/main/index.js missing; run desktop build first")
+  const root = mkdtempSync(join(tmpdir(), "enjoy-module-status-"))
+  const workspace = join(root, "Orbit Studio")
+  const profile = join(root, "profile")
+  mkdirSync(workspace)
+  mkdirSync(profile)
+  const app = await relaunchElectron({
+    ...process.env,
+    ENJOY_E2E_STUB: "1",
+    ENJOY_E2E_CHAT_READY: "key",
+    ENJOY_E2E_LANG: "zh",
+    ENJOY_E2E_USERDATA: profile,
+    ENJOY_DEV_USERDATA: "",
+    ENJOY_E2E_WORKSPACE: workspace
+  })
+  try {
+    const page = await firstWindow(app)
+    await page.setViewportSize({ width: 733, height: 480 })
+    await app.evaluate(({ ipcMain }) => {
+      for (const channel of ["approvals.pending", "knowledge.sources"]) {
+        ipcMain.removeHandler(channel)
+        ipcMain.handle(channel, () => { throw new Error("fixture: unavailable") })
+      }
+    })
+    const retry = page.getByRole("button", { name: "重试", exact: true })
+    await page.getByTestId("rail-inbox").click()
+    await expect(page.getByText("暂时无法刷新审批。", { exact: true })).toBeVisible()
+    await expect(page.getByTestId("inbox-layout")).toHaveCount(0)
+    await app.evaluate(({ ipcMain }) => {
+      ipcMain.removeHandler("approvals.pending")
+      ipcMain.handle("approvals.pending", () => ({ items: [], restoreSettled: false }))
+    })
+    await retry.click()
+    await expect(page.getByText("正在查看待审批项…", { exact: true })).toBeVisible()
+    await expect(page.getByTestId("inbox-layout")).toHaveCount(0)
+    await app.evaluate(({ ipcMain }) => {
+      ipcMain.removeHandler("approvals.pending")
+      ipcMain.handle("approvals.pending", () => ({ items: [], restoreSettled: true }))
+    })
+    await expect(page.getByTestId("inbox-layout")).toBeVisible()
+    await page.setViewportSize({ width: 1100, height: 720 })
+    const filter = page.getByRole("searchbox", { name: "搜索收件箱" })
+    await filter.fill("not-a-real-message")
+    const empty = page.getByTestId("inbox-layout")
+    await expect(empty.getByRole("heading")).toHaveText("没有匹配的消息")
+    await empty.getByRole("button", { name: "清除搜索" }).click()
+    await expect(filter).toBeFocused()
+    await expect(filter).toHaveValue("")
+    await page.setViewportSize({ width: 733, height: 480 })
+
+    await page.getByTestId("rail-knowledge").click()
+    await expect(page.getByText("暂时无法加载来源。", { exact: true })).toBeVisible({ timeout: 20_000 })
+    const discovery = page.getByRole("heading", { name: "工作区资产发现 · 初始化本地检索" })
+    await expect(discovery).toHaveCount(0)
+    await app.evaluate(({ ipcMain }) => {
+      ipcMain.removeHandler("knowledge.sources")
+      ipcMain.handle("knowledge.sources", () => [])
+    })
+    await retry.click()
+    await expect(discovery).toBeVisible()
+  } finally {
+    await closeForRelaunch(app)
+    rmSync(root, { recursive: true, force: true })
+  }
+})

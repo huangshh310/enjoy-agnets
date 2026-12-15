@@ -1,5 +1,6 @@
 /** Common chrome: navigation, dialogs, empty states, permission presets, runtimes. */
 export const enCommon = {
+  clearSearch: "Clear search",
   backToApp: "Back to App",
   studioHub: "Studio Hub",
   chatStage: "Chat Stage",

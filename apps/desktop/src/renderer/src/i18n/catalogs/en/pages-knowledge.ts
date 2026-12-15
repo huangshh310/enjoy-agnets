@@ -1,5 +1,10 @@
 /** Knowledge base and local retrieval page. */
 export const enKnowledgePages = {
+  retrySources: "Retry",
+  sourcesLoading: "Loading sources…",
+  sourcesUnavailable: "Couldn’t load sources.",
+  workspaceRequired: "Open a workspace to use Knowledge.",
+  searchUnavailable: "Search couldn’t complete. Try again.",
   searchPlaceholder: "Search knowledge collections...",
   title: "Knowledge Base",
   localOnly: "Local only",
