@@ -1,15 +1,15 @@
 /**
  * 自动化整行点开抽屉；鼠标打开后 Esc 回焦不留橙环。
  */
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { expect, test } from "@playwright/test"
 
 const mainEntry = join(process.cwd(), "out/main/index.js")
-const shots = "/opt/cursor/artifacts/screenshots"
+const shots = join(process.cwd(), "test-results", "automation-row-focus")
 
-test("点行名打开抽屉，Esc 后鼠标回焦无环", async () => {
+test("自动化抽屉：Esc 回行且无环；取消放弃恢复编辑焦点", async () => {
   test.setTimeout(120_000)
   test.skip(!existsSync(mainEntry), "out/main/index.js missing; run desktop build first")
   const playwright = await import("playwright")
@@ -29,6 +29,7 @@ test("点行名打开抽屉，Esc 后鼠标回焦无环", async () => {
     env: {
       ...process.env,
       ENJOY_E2E_STUB: "1",
+      ENJOY_E2E_CHAT_READY: "key",
       ENJOY_E2E_LANG: "zh",
       ENJOY_E2E_WORKSPACE: workspace,
       ENJOY_E2E_USERDATA: userData,
@@ -67,6 +68,28 @@ test("点行名打开抽屉，Esc 后鼠标回焦无环", async () => {
     // Esc 仍是键盘 modality，:focus-visible 可能为真；可见环必须被 pointer-return 压掉。
     expect(await openBtn.evaluate(hasVisibleFocusRing)).toBe(false)
     await window.screenshot({ path: join(shots, "p2_automation_esc_no_ring.png"), fullPage: true })
+
+    await openBtn.click()
+    const drawer = window.locator('[data-settings-drawer-surface]')
+    const name = drawer.getByRole("textbox", { name: "名称", exact: true })
+    await expect(name).toBeVisible()
+    await name.fill("午间改动复盘（未保存）")
+    const discard = window.getByRole("dialog", { name: "放弃未保存的修改？" })
+    await window.keyboard.press("Escape")
+    await expect(discard).toBeVisible()
+    await window.keyboard.press("Escape")
+    await expect(discard).toHaveCount(0)
+    await expect(name).toBeFocused()
+    await expect(name).toHaveValue("午间改动复盘（未保存）")
+    await window.keyboard.press("Tab")
+    await expect(drawer.locator(":focus")).toHaveCount(1)
+
+    await window.keyboard.press("Escape")
+    await expect(discard).toBeVisible()
+    await discard.getByRole("button", { name: "放弃", exact: true }).click()
+    await expect(drawer).toHaveCount(0)
+    await expect(openBtn).toBeFocused()
+    await expect(noon).not.toContainText("未保存")
   } finally {
     const proc = app.process()
     await Promise.race([app.close(), new Promise((resolve) => setTimeout(resolve, 1_500))]).catch(() => undefined)
@@ -75,6 +98,8 @@ test("点行名打开抽屉，Esc 后鼠标回焦无环", async () => {
     } catch {
       /* already gone */
     }
+    rmSync(workspace, { recursive: true, force: true })
+    rmSync(userData, { recursive: true, force: true })
   }
 })
 

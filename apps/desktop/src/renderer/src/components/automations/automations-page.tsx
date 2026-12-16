@@ -43,6 +43,7 @@ export function AutomationsPage() {
   const [draft, setDraft] = useState<AutomationDraft | null>(null)
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   const baselineRef = useRef<AutomationDraft | null>(null)
+  const confirmOpener = useRef<HTMLElement | null>(null)
   const [saving, setSaving] = useState(false)
   const [runningId, setRunningId] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -56,6 +57,7 @@ export function AutomationsPage() {
 
   function closeDraft() {
     baselineRef.current = null
+    confirmOpener.current = null
     setConfirmDiscard(false)
     setDraft(null)
     applyAutomationDrawerCloseFocus()
@@ -63,10 +65,26 @@ export function AutomationsPage() {
 
   function requestClose() {
     if (draft && baselineRef.current && isDraftDirty(draft, baselineRef.current)) {
+      rememberConfirmOpener()
       setConfirmDiscard(true)
       return
     }
     closeDraft()
+  }
+
+  function rememberConfirmOpener() {
+    const active = document.activeElement
+    confirmOpener.current = active instanceof HTMLElement && active.closest("[data-settings-drawer-surface]")
+      ? active
+      : null
+  }
+
+  function restoreConfirmOpener(event: Event) {
+    const target = confirmOpener.current
+    confirmOpener.current = null
+    if (!target?.isConnected) return
+    event.preventDefault()
+    target.focus({ preventScroll: true })
   }
 
   const automationsQuery = useQuery({
@@ -197,7 +215,10 @@ export function AutomationsPage() {
         onChange={(patch) => setDraft((current) => (current ? { ...current, ...patch } : current))}
         onSave={() => draft && void persist(draft)}
         onRun={() => void runDraft()}
-        onRemove={() => setConfirmDelete(true)}
+        onRemove={() => {
+          rememberConfirmOpener()
+          setConfirmDelete(true)
+        }}
       />
       <ConfirmDialog
         open={confirmDelete}
@@ -205,6 +226,7 @@ export function AutomationsPage() {
         description={t("studio.automations.deleteDesc", { name: draft?.name ?? "" })}
         confirmLabel={t("common.delete")}
         destructive
+        onCloseAutoFocus={restoreConfirmOpener}
         onOpenChange={setConfirmDelete}
         onConfirm={() => void removeDraft()}
       />
@@ -215,6 +237,7 @@ export function AutomationsPage() {
         confirmLabel={t("studio.automations.discardConfirm")}
         cancelLabel={t("studio.automations.keepEditing")}
         destructive
+        onCloseAutoFocus={restoreConfirmOpener}
         onOpenChange={setConfirmDiscard}
         onConfirm={closeDraft}
       />
