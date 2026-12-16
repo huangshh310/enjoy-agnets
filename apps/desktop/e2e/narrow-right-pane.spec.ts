@@ -675,6 +675,32 @@ test("工作台键盘打开工具后，Tab 到关闭按钮可见、可按，关�
       }, null, 2) + "\n")
     }
 
+    // Keep keyboard focus visible across an in-place drawer resize, even
+    // when focus and selection point to opposite ends of the tab list.
+    const tabButtons = strip.locator("button[data-pane-tab-id]")
+    const firstTab = tabButtons.first()
+    const lastTab = tabButtons.last()
+    await lastTab.focus()
+    await page.keyboard.press("Enter")
+    await expect(lastTab).toHaveAttribute("aria-current", "true")
+    await page.keyboard.press("Home")
+    await expect(firstTab).toBeFocused()
+    await expect(firstTab).toBeInViewport({ ratio: 1 })
+    const stripWidth = await strip.evaluate((el) => el.clientWidth)
+    const hostBeforeResize = page.getByTestId("inspector-host")
+    await expect(hostBeforeResize).toHaveAttribute("data-drawer", "open")
+    await page.setViewportSize({ width: 480, height: 480 })
+    await expect(hostBeforeResize).toHaveAttribute("data-drawer", "open")
+    await expect.poll(() => strip.evaluate((el) => el.clientWidth)).toBeLessThan(stripWidth - 16)
+    // Read geometry after ResizeObserver delivery, without refocusing a locator.
+    await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+    await expect(firstTab).toBeFocused()
+    await expect(firstTab).toBeInViewport({ ratio: 1 })
+    await expect(firstTab).not.toHaveAttribute("aria-current", "true")
+    await expect(lastTab).toHaveAttribute("aria-current", "true")
+    await page.keyboard.press("Enter")
+    await expect(firstTab).toHaveAttribute("aria-current", "true")
+
     // 收起整个抽屉不能把焦点送进仍挂在 DOM 的隐藏工具。
     await page.keyboard.press("Escape")
     const host = page.getByTestId("inspector-host")

@@ -101,10 +101,13 @@ export function RightPaneChrome({
     const strip = rail.current
     const selected = strip?.querySelector<HTMLElement>("[data-pane-tab-active]")
     if (!strip || !selected) return
-    const reveal = () => revealPaneTab(strip, selected)
-    reveal()
-    // Reveal the active tool after a resize without moving focus or scrolling the drawer.
-    const observer = new ResizeObserver(reveal)
+    revealPaneTab(strip, selected)
+    // Focus and selection can differ during manual keyboard navigation. Keep the
+    // focused entry visible on resize; never transfer focus from the observer.
+    const observer = new ResizeObserver(() => {
+      const focused = strip.ownerDocument.activeElement?.closest<HTMLElement>("[data-pane-tab-entry]")
+      revealPaneTab(strip, focused && strip.contains(focused) ? focused : selected)
+    })
     observer.observe(strip)
     return () => observer.disconnect()
   }, [tabs, activeId])
