@@ -1,6 +1,7 @@
 /**
  * 智能体配置抽屉顶栏 / 底栏。顶栏对齐预览：名称 + 配置提示 + 关闭。
  */
+import { SettingsDrawerTitle } from "../settings-side-drawer"
 import { RiDeleteBinLine } from "@remixicon/react"
 import { classifyPowerSource, type AgentToolPublic } from "@enjoy-agents/ipc-contract"
 import { Button } from "@/components/ui/button"
@@ -17,18 +18,20 @@ export function AgentToolConfigHeader({
 }) {
   const t = useT()
   return (
-    <div className="flex shrink-0 items-center justify-between border-b border-separator-border px-4 py-3">
+    <div className="flex shrink-0 items-center justify-between gap-3 border-b border-separator-border px-4 py-3">
       <div className="min-w-0">
-        <h3 id="agent-tool-config-title" className="truncate text-body-medium font-semibold text-text-primary">
-          {tool.label}
-        </h3>
+        <SettingsDrawerTitle asChild>
+          <h3 className="truncate text-body-medium font-semibold text-text-primary">
+            {tool.label}
+          </h3>
+        </SettingsDrawerTitle>
         <p className="mt-0.5 truncate text-caption-2-regular text-text-tertiary">{configHintFor(tool.id, t)}</p>
       </div>
       <button
         type="button"
         onClick={onClose}
         data-app-region="no-drag"
-        className="shrink-0 text-caption-1-medium text-text-tertiary [app-region:no-drag] hover:text-text-primary"
+        className="h-8 shrink-0 rounded-md px-2 text-caption-1-medium text-text-secondary focus-ring [app-region:no-drag] hover:bg-background-secondary-hover hover:text-text-primary"
       >
         {t("settings.agentTools.close")}
       </button>

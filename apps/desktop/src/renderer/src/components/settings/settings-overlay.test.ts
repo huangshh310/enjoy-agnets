@@ -22,13 +22,13 @@ test("模型 Combobox 用 float 层，不用 z-60", () => {
   assert.ok(!src.includes("z-60"))
 })
 
-test("nested Escape 尊重 defaultPrevented，不因弹出层吞掉关闭", () => {
+test("drawer delegates Escape and layer order to the shared modal primitive", () => {
   const src = readFileSync(
     join(dirname(fileURLToPath(import.meta.url)), "settings-side-drawer.tsx"),
     "utf8"
   )
-  assert.ok(src.includes("shouldCloseDrawerOnEscape"))
-  assert.ok(src.includes("markDrawerEscapeHandled"))
+  assert.ok(src.includes("<DialogSurface"))
+  assert.ok(!src.includes("addEventListener"))
   assert.ok(!src.includes("popover-content"))
 })
 
@@ -37,6 +37,5 @@ test("侧栏抽屉用同一套叠层常量", () => {
     join(dirname(fileURLToPath(import.meta.url)), "settings-side-drawer.tsx"),
     "utf8"
   )
-  assert.ok(src.includes("SETTINGS_DRAWER_Z_CLASS.nested"))
-  assert.ok(src.includes("SETTINGS_DRAWER_Z_CLASS.base"))
+  assert.ok(src.includes("SETTINGS_DRAWER_Z_CLASS[layer]"))
 })

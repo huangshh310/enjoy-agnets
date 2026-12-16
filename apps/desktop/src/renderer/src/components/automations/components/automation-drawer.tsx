@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import type { AgentToolPublic, AutomationMissedRecord } from "@enjoy-agents/ipc-contract"
 import { handleDrawerClosePointer } from "@renderer/components/settings/settings-drawer-close"
-import { SettingsSideDrawer } from "@renderer/components/settings/settings-side-drawer"
+import { SettingsDrawerTitle, SettingsSideDrawer } from "@renderer/components/settings/settings-side-drawer"
 import { useT } from "@renderer/i18n"
 import { APP_REGION_NO_DRAG_STYLE } from "@renderer/lib/app-region"
 import { AUTOMATION_DRAWER_WIDTH_CLASS } from "../constants"
@@ -86,15 +86,15 @@ export function AutomationDrawer({
     <SettingsSideDrawer
       open={open}
       onClose={onClose}
-      labelledBy="automation-editor-title"
-      closeLabel={t("common.close")}
       widthClass={AUTOMATION_DRAWER_WIDTH_CLASS}
     >
       <header className="flex items-start justify-between gap-2 border-b border-separator-border px-4 py-3">
-        <div>
-          <p id="automation-editor-title" className="text-body-medium font-semibold text-text-primary">
-            {draft.id ? t("studio.automations.editTitle") : t("studio.automations.createTitle")}
-          </p>
+        <div id="automation-editor-title">
+          <SettingsDrawerTitle asChild>
+            <p className="text-body-medium font-semibold text-text-primary">
+              {draft.id ? t("studio.automations.editTitle") : t("studio.automations.createTitle")}
+            </p>
+          </SettingsDrawerTitle>
           <p className="mt-0.5 text-caption-2-regular text-text-secondary">{t("studio.automations.workspaceHint")}</p>
         </div>
         <button
