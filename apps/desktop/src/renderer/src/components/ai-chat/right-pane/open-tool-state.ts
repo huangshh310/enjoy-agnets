@@ -7,7 +7,8 @@ export function openToolState(
   tabs: RightPaneTab[],
   kind: RightPaneKind,
   options: { forceNew?: boolean; url?: string } | undefined,
-  newId: string
+  newId: string,
+  ordinal = 1
 ): { tabs: RightPaneTab[]; activeId: string } {
   const existing = options?.forceNew ? undefined : tabs.find((tab) => tab.kind === kind)
   if (existing) {
@@ -16,6 +17,7 @@ export function openToolState(
   const tab: RightPaneTab = {
     id: newId,
     kind,
+    ...(ordinal > 1 ? { ordinal } : {}),
     ...(kind === "browser" && options?.url ? { url: options.url } : {})
   }
   return { tabs: [...tabs, tab], activeId: tab.id }

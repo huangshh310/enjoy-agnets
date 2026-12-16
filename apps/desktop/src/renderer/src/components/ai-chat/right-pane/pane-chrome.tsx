@@ -45,6 +45,10 @@ export function RightPaneChrome({
   const [menuIds, setMenuIds] = useState<string[] | null>(null)
   const selectedFromMenu = useRef<string | null>(null)
 
+  function tabLabel(tab: RightPaneTab, name: string) {
+    return tab.ordinal ? t("chat.paneInstanceLabel", { name, n: tab.ordinal }) : name
+  }
+
   function moveFocus(event: KeyboardEvent<HTMLButtonElement>) {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
     const strip = rail.current
@@ -115,6 +119,7 @@ export function RightPaneChrome({
           const def = toolDef(tab.kind, t)
           const Icon = def.icon
           const selected = tab.id === activeId
+          const label = tabLabel(tab, def.label)
           return (
             <div
               key={tab.id}
@@ -136,11 +141,11 @@ export function RightPaneChrome({
                 className={cx("flex min-w-0 cursor-pointer items-center gap-1.5 rounded py-1", PANE_FOCUS)}
               >
                 <Icon className="size-3.5 shrink-0" aria-hidden />
-                <span className="truncate text-caption-1-medium">{def.label}</span>
+                <span className="truncate text-caption-1-medium">{label}</span>
               </button>
               <button
                 type="button"
-                aria-label={t("chat.closePane", { name: def.label })}
+                aria-label={t("chat.closePane", { name: label })}
                 onClick={(event) => onClose(tab, event.currentTarget === document.activeElement)}
                 className={cx(
                   "grid size-5 shrink-0 cursor-pointer place-items-center rounded text-foreground-icon-secondary hover:bg-background-secondary-hover group-hover:opacity-100 group-focus-within:opacity-100",
@@ -153,9 +158,10 @@ export function RightPaneChrome({
             </div>
           )
         })}
+      </div>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <QuietIconButton icon={RiAddLine} className="shrink-0 rounded-md" aria-label={t("chat.openPane")} />
+          <QuietIconButton icon={RiAddLine} className="shrink-0 rounded-md" aria-label={t("chat.openPane")} data-testid="right-pane-add-tab" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-56">
           {tools.map((tool) => {
@@ -170,36 +176,37 @@ export function RightPaneChrome({
           })}
         </DropdownMenuContent>
       </DropdownMenu>
+      <div className="grid size-8 shrink-0 place-items-center">
+        {hiddenIds.length || menuIds ? (
+          <DropdownMenu onOpenChange={(open) => { if (open) setMenuIds(hiddenIds) }}>
+            <DropdownMenuTrigger asChild>
+              <QuietIconButton
+                icon={RiArrowDownSLine}
+                className="shrink-0 rounded-md"
+                aria-label={t("chat.hiddenPaneTabs")}
+                data-testid="right-pane-hidden-tabs"
+              />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" onCloseAutoFocus={returnFromMenu}>
+              {(menuIds ?? hiddenIds).map((id) => {
+                const tab = tabs.find((item) => item.id === id)
+                if (!tab) return null
+                const def = toolDef(tab.kind, t)
+                const Icon = def.icon
+                return (
+                  <DropdownMenuItem key={id} data-hidden-pane-id={id} onSelect={() => {
+                    selectedFromMenu.current = id
+                    onSelect(id)
+                  }}>
+                    <Icon className="size-4" aria-hidden />
+                    {tabLabel(tab, def.label)}
+                  </DropdownMenuItem>
+                )
+              })}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
       </div>
-      {hiddenIds.length || menuIds ? (
-        <DropdownMenu onOpenChange={(open) => { if (open) setMenuIds(hiddenIds) }}>
-          <DropdownMenuTrigger asChild>
-            <QuietIconButton
-              icon={RiArrowDownSLine}
-              className="shrink-0 rounded-md"
-              aria-label={t("chat.hiddenPaneTabs")}
-              data-testid="right-pane-hidden-tabs"
-            />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" onCloseAutoFocus={returnFromMenu}>
-            {(menuIds ?? hiddenIds).map((id) => {
-              const tab = tabs.find((item) => item.id === id)
-              if (!tab) return null
-              const def = toolDef(tab.kind, t)
-              const Icon = def.icon
-              return (
-                <DropdownMenuItem key={id} data-hidden-pane-id={id} onSelect={() => {
-                  selectedFromMenu.current = id
-                  onSelect(id)
-                }}>
-                  <Icon className="size-4" aria-hidden />
-                  {def.label}
-                </DropdownMenuItem>
-              )
-            })}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ) : null}
       <PaneWidthToggle maximized={maximized} onToggle={onToggleWidth} />
       <QuietIconButton icon={RiContractRightLine} className="shrink-0 rounded-md" aria-label={t("chat.collapsePane")} onClick={onCollapse} />
     </div>
