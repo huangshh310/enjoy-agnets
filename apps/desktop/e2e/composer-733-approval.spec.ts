@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { expect, test, type Page, type TestInfo } from "@playwright/test"
 import { closeForRelaunch, firstWindow, mainEntry, relaunchElectron } from "./approval-restart-helpers"
 import { sendComposer } from "./send-composer"
+import { waitForPaintedApprovalGeometry } from "./approval-painted-geometry"
 
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAKAAAABkCAIAAACO1KzYAAAAsUlEQVR42u3RAQkAAAgEsY9jRBObwxoig0twS/XocbEAsAALsAALsAALMGABFmABFmABFmDAAizAAizAAizAAgxYgAVYgAVYgAUYsAALsAALsAALMGABFmABFmABFmABBizAAizAAizAAgxYgAVYgAVYgAUYsAuABViABViABViAAQuwAAuwAAuwAAMWYAEWYAEWYAEWYMACLMACLMACLMCABViABViABViAAQuwAOteC5G5PJKX/77QAAAAAElFTkSuQmCC",
@@ -203,8 +204,8 @@ type KnownBase = { reason: string }
  * 每帧记：审批三钮 5 点命中；send / stop / 排队芯片 / 排队坞按钮 5 点命中 + bottom ≤430（733×480）+ ≤ 状态栏 top−13；
  * 对话列内任何按钮中心是否被托盘接走（covered）；late = footer 已越过裁切线（gap < −0.5）但 data-tray-approval-clip 还没 on（判定晚帧，C3）。
  */
-async function startFrames(page: Page) {
-  await page.evaluate(async () => {
+async function startFrames(page: Page, recordTransitions = false) {
+  await page.evaluate(async (captureTransitions) => {
     const probe = document.createElement("div")
     probe.style.cssText = "position:fixed;left:0;top:0;width:100vw;height:100vh;visibility:hidden;pointer-events:none;contain:strict"
     probe.setAttribute("aria-hidden", "true")
@@ -315,6 +316,14 @@ async function startFrames(page: Page) {
         h: innerHeight,
         w: innerWidth,
         trayH: tray ? tray.getBoundingClientRect().height : null,
+        ...(captureTransitions ? {
+          transitions: [tray, document.querySelector("[data-composer-shell]")].map((el) =>
+            el?.getAnimations().filter((a) => "transitionProperty" in a).map((a) => ({
+              property: (a as CSSTransition).transitionProperty,
+              pending: a.pending, state: a.playState, time: a.currentTime
+            })) ?? []
+          )
+        } : {}),
         shellH: shell?.height ?? null,
         floor: conv ? getComputedStyle(conv).minHeight : null,
         clusterH: cluster?.height ?? null,
@@ -346,7 +355,7 @@ async function startFrames(page: Page) {
     // 先同步记一帧当前已绘制态，再逐帧记。
     tick(performance.now())
     requestAnimationFrame(loop)
-  })
+  }, recordTransitions)
 }
 
 type FrameOpts = {
@@ -523,24 +532,28 @@ for (const [lang, count, cu] of CELLS) {
       const tray = page.getByTestId("composer-attachment-tray")
       const expand = () => tray.getByTitle(lang === "zh" ? "展开附件检视面板" : "Expand attachment panel")
       const collapse = () => tray.getByRole("button", { name: lang === "zh" ? "收起" : "Collapse", exact: true })
-      // A transient clip can leave the tray in strip after the window has settled.
-      // Keep the original compact assertion, but record the actual path into this state.
-      const diagnoseCompactEntry = lang === "en" && count === 0 && !cu
-      if (diagnoseCompactEntry) await startFrames(page)
-      await resize(page, 733, 480)
-      if (diagnoseCompactEntry) {
-        const entry = await page.evaluate(() => {
-          const s = (globalThis as any).__apclipFrames
-          s.dispose()
-          return { frames: s.frames, unrendered: s.unrendered }
-        })
-        await info.attach("en-q0-first-resize-frames", {
-          body: JSON.stringify(entry), contentType: "application/json"
-        })
+      // Capture through the final assertion so a transient resize and a real latch are distinguishable.
+      const diagnoseCompactEntry = lang === "en"
+      if (diagnoseCompactEntry) await startFrames(page, true)
+      try {
+        await page.setViewportSize({ width: 733, height: 480 })
+        await page.evaluate(() => document.fonts.ready.then(() => undefined))
+        await page.evaluate(waitForPaintedApprovalGeometry)
+        const compact = await check(page, info, `${tag}-compact`, false)
+        expect(compact.tray!.height, `${tag} compact 73`).toBe(73)
+        expect(compact.footerBottom!.bottom).toBeLessThanOrEqual(compact.clipShell!.bottom)
+      } finally {
+        if (diagnoseCompactEntry) {
+          const entry = await page.evaluate(() => {
+            const s = (globalThis as any).__apclipFrames
+            s.dispose()
+            return { frames: s.frames, unrendered: s.unrendered }
+          })
+          await info.attach(`${tag}-first-resize-frames`, {
+            body: JSON.stringify(entry), contentType: "application/json"
+          })
+        }
       }
-      const compact = await check(page, info, `${tag}-compact`, false)
-      expect(compact.tray!.height, `${tag} compact 73`).toBe(73)
-      expect(compact.footerBottom!.bottom).toBeLessThanOrEqual(compact.clipShell!.bottom)
       await startFrames(page)
       await expand().click()
       const strip = await check(page, info, `${tag}-expanded-strip`, true)
