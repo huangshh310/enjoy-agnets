@@ -74,7 +74,7 @@ test("智能体配置抽屉 Esc 只关抽屉，设置还在", async () => {
     await page.keyboard.press("Escape")
     await expect(page.locator('[data-settings-drawer="open"]')).toHaveCount(0)
     await expect.poll(() => page.evaluate(() => location.hash)).toBe("#/settings/agent")
-    await expect(page.getByRole("heading", { name: /智能体/ })).toBeVisible()
+    await expect(page.getByRole("heading", { name: "助手", exact: true, level: 1 })).toBeVisible()
     await expect(configure).toBeFocused()
   } finally {
     await app.close()

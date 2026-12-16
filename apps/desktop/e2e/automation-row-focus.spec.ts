@@ -89,6 +89,7 @@ test("自动化抽屉：Esc 回行且无环；取消放弃恢复编辑焦点", a
     await discard.getByRole("button", { name: "放弃", exact: true }).click()
     await expect(drawer).toHaveCount(0)
     await expect(openBtn).toBeFocused()
+    expect(await openBtn.evaluate(hasVisibleFocusRing)).toBe(false)
     await expect(noon).not.toContainText("未保存")
   } finally {
     const proc = app.process()

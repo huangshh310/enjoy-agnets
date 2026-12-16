@@ -44,23 +44,33 @@ export function AutomationsPage() {
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   const baselineRef = useRef<AutomationDraft | null>(null)
   const confirmOpener = useRef<HTMLElement | null>(null)
+  const draftOpener = useRef<HTMLElement | null>(null)
+  const discardReturn = useRef<HTMLElement | null>(null)
   const [saving, setSaving] = useState(false)
   const [runningId, setRunningId] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [now] = useState(() => Date.now())
 
   function openDraft(next: AutomationDraft) {
+    const active = document.activeElement
+    draftOpener.current = active instanceof HTMLElement && active !== document.body ? active : null
+    discardReturn.current = null
     baselineRef.current = next
     setConfirmDiscard(false)
     setDraft(next)
   }
 
-  function closeDraft() {
+  function closeDraft(deferFocus = false) {
     baselineRef.current = null
     confirmOpener.current = null
     setConfirmDiscard(false)
     setDraft(null)
-    applyAutomationDrawerCloseFocus()
+    if (!deferFocus) applyAutomationDrawerCloseFocus()
+  }
+
+  function discardDraft() {
+    discardReturn.current = draftOpener.current
+    closeDraft(true)
   }
 
   function requestClose() {
@@ -85,6 +95,24 @@ export function AutomationsPage() {
     if (!target?.isConnected) return
     event.preventDefault()
     target.focus({ preventScroll: true })
+  }
+
+  function restoreAfterDiscard(event: Event) {
+    const target = discardReturn.current
+    discardReturn.current = null
+    if (!target) {
+      restoreConfirmOpener(event)
+      return
+    }
+    event.preventDefault()
+    // The confirmation still owns focus while its exit animation plays.
+    // Restore only after its scope has unmounted, without stealing new focus.
+    queueMicrotask(() => {
+      if (target.isConnected && !target.closest("[inert], [aria-hidden=true]") &&
+        target.ownerDocument.activeElement === target.ownerDocument.body) {
+        target.focus({ preventScroll: true })
+      }
+    })
   }
 
   const automationsQuery = useQuery({
@@ -237,9 +265,9 @@ export function AutomationsPage() {
         confirmLabel={t("studio.automations.discardConfirm")}
         cancelLabel={t("studio.automations.keepEditing")}
         destructive
-        onCloseAutoFocus={restoreConfirmOpener}
+        onCloseAutoFocus={restoreAfterDiscard}
         onOpenChange={setConfirmDiscard}
-        onConfirm={closeDraft}
+        onConfirm={discardDraft}
       />
     </div>
   )
