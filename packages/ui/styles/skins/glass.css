@@ -221,6 +221,7 @@ html[data-skin="glass"]:not([data-gpu-compositing="on"]) {
   --focus-ring-offset: #ffffff;
 }
 
+html[data-skin="glass"]:not([data-gpu-compositing="on"]) [data-settings-drawer-surface],
 html[data-skin="glass"]:not([data-gpu-compositing="on"]) aside.rounded-3xl {
   --color-background-primary-default: #fafafa;
   --color-background-primary-hover: var(--color-neutral-100);
@@ -241,6 +242,7 @@ html.dark[data-skin="glass"]:not([data-gpu-compositing="on"]) {
 
 /* 暗色回退侧栏：上面亮色那条把 hover / tertiary / 描边改成了浅灰，暗色必须整套盖回来，
    否则侧栏选中行（secondary-hover）和搜索框（tertiary）变成 #f7f7f7 底配近白字（luna h163 P2）。 */
+html.dark[data-skin="glass"]:not([data-gpu-compositing="on"]) [data-settings-drawer-surface],
 html.dark[data-skin="glass"]:not([data-gpu-compositing="on"]) aside.rounded-3xl {
   --color-background-primary-default: #1c1c1c;
   --color-background-primary-hover: var(--color-neutral-800);

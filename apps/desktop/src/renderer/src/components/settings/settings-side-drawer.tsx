@@ -54,6 +54,7 @@ export function SettingsSideDrawer({
             }}
           >
             <aside
+              data-settings-drawer-surface=""
               className={cx(
                 "absolute inset-y-2 right-2 z-10 flex max-w-[calc(100%-1rem)] min-w-0 flex-col overflow-hidden rounded-xl border border-separator-border bg-background-primary-default shadow-card outline-none",
                 "[[data-skin=classic]_&]:max-w-full [[data-skin=classic]_&]:inset-y-0 [[data-skin=classic]_&]:right-0 [[data-skin=classic]_&]:rounded-none [[data-skin=classic]_&]:border-y-0 [[data-skin=classic]_&]:border-r-0 [[data-skin=classic]_&]:shadow-none",
