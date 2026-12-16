@@ -46,6 +46,11 @@ function DialogOverlay({
   )
 }
 
+// The same modal behavior for non-centered surfaces such as edge drawers.
+function DialogSurface(props: React.ComponentProps<typeof DialogPrimitive.Content>) {
+  return <DialogPrimitive.Content data-slot="dialog-content" {...props} />
+}
+
 function DialogContent({
   className,
   overlayClassName,
@@ -156,6 +161,7 @@ export {
   DialogHeader,
   DialogOverlay,
   DialogPortal,
+  DialogSurface,
   DialogTitle,
   DialogTrigger,
 }

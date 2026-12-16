@@ -1,6 +1,7 @@
 /**
  * 供应商抽屉顶栏 / 底栏：从 editor 壳拆出，避免单文件超 300 行。
  */
+import { SettingsDrawerTitle } from "../settings-side-drawer"
 import { RiCloseLine, RiExternalLinkLine } from "@remixicon/react"
 import type { AgentBindRef } from "@enjoy-agents/ipc-contract"
 import type { ProviderPreset } from "@enjoy-agents/providers/presets"
@@ -33,19 +34,21 @@ export function EditorDrawerHeader({
     ? t("settings.providers.customDesc")
     : presetBlurb(preset.kind, preset.description, t)
   return (
-    <header className="flex shrink-0 items-start justify-between gap-3 border-b border-separator-border/60 bg-background-secondary-default/30 px-6 py-4">
+    <header className="flex shrink-0 items-start justify-between gap-3 border-b border-separator-border/60 bg-background-primary-default px-4 py-4 sm:px-5">
       <div className="flex min-w-0 items-start gap-3">
-        <div className="flex size-10 shrink-0 items-center justify-center rounded-2xl border border-border-button-default bg-background-primary-default shadow-2xs">
+        <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-separator-border bg-background-secondary-default">
           <ProviderIcon kind={preset.kind} name={editor.name || preset.name} apiStyle={editor.baseAPI} size={22} />
         </div>
         <div className="min-w-0">
-          <h3 id="provider-editor-title" className="truncate text-title-3-semibold text-text-primary">
-            {editor.id
-              ? t("settings.providers.editTitle", { name: titleName })
-              : preset.kind === "custom"
-                ? t("settings.providers.addCustom")
-                : t("settings.providers.addTitle", { name: titleName })}
-          </h3>
+          <SettingsDrawerTitle asChild>
+            <h3 className="truncate text-title-3-semibold text-text-primary">
+              {editor.id
+                ? t("settings.providers.editTitle", { name: titleName })
+                : preset.kind === "custom"
+                  ? t("settings.providers.addCustom")
+                  : t("settings.providers.addTitle", { name: titleName })}
+            </h3>
+          </SettingsDrawerTitle>
           <p className="mt-0.5 text-caption-1-medium text-text-secondary">{description}</p>
           <EditorBoundAgents refs={refs} onOpenAgent={onOpenAgent} />
         </div>
@@ -56,7 +59,7 @@ export function EditorDrawerHeader({
         onClick={onClose}
         data-testid="provider-editor-close"
         data-app-region="no-drag"
-        className="flex size-8 shrink-0 items-center justify-center rounded-lg text-text-tertiary [app-region:no-drag] hover:bg-background-secondary-default hover:text-text-primary"
+        className="flex size-8 shrink-0 items-center justify-center rounded-md focus-ring text-text-tertiary [app-region:no-drag] hover:bg-background-secondary-default hover:text-text-primary"
         aria-label={t("common.close")}
       >
         <RiCloseLine className="size-5" />
@@ -87,13 +90,13 @@ export function EditorDrawerFooter({
 }) {
   const t = useT()
   return (
-    <footer className="flex shrink-0 items-end justify-between gap-3 border-t border-separator-border/60 px-6 py-4">
+    <footer className="flex shrink-0 items-end justify-between gap-2 border-t border-separator-border bg-background-primary-default px-4 py-3 sm:px-5">
       {docsURL ? (
         <a
           href={docsURL}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-caption-1-medium text-text-tertiary hover:text-text-primary"
+          className="inline-flex shrink-0 items-center gap-1 rounded-sm whitespace-nowrap focus-ring text-caption-1-medium text-text-tertiary hover:text-text-primary"
         >
           {t("settings.providers.apiDocs")}
           <RiExternalLinkLine className="size-3" />

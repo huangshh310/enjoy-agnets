@@ -27,6 +27,7 @@ export function ConfirmDialog({
   children,
   closeOnConfirm = true,
   testId,
+  onCloseAutoFocus,
   onOpenChange,
   onConfirm
 }: {
@@ -39,6 +40,7 @@ export function ConfirmDialog({
   children?: ReactNode
   closeOnConfirm?: boolean
   testId?: string
+  onCloseAutoFocus?: (event: Event) => void
   onOpenChange: (open: boolean) => void
   onConfirm: () => void | Promise<void>
 }) {
@@ -67,6 +69,7 @@ export function ConfirmDialog({
       <DialogContent
         data-testid="confirm-dialog"
         showCloseButton={false}
+        onCloseAutoFocus={onCloseAutoFocus}
         overlayClassName={cx(SETTINGS_DRAWER_Z_CLASS.modal, "fixed inset-0")}
         style={{
           top: 0,

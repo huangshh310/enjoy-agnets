@@ -70,6 +70,7 @@ for (const method of CLOSES) {
         .poll(() => window.evaluate(() => location.hash.replace(/\?.*$/, "")), { timeout: 8_000 })
         .toBe("#/")
       await expect(window.getByTestId("composer-input")).toHaveValue("hello close drawer")
+      if (method.name === "esc") await expect(window.getByTestId("composer-input")).toBeFocused()
       await expect(window.getByTestId("thread-credential-invalid-notice")).toBeVisible({
         timeout: 8_000
       })

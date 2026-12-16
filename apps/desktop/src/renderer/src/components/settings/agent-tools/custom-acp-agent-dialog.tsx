@@ -7,7 +7,7 @@ import { ConfirmDialog } from "@renderer/components/app-pages/confirm-dialog"
 import { useT } from "@renderer/i18n"
 import { getIde, hasIde } from "@renderer/lib/ide"
 import { useState } from "react"
-import { SettingsSideDrawer } from "../settings-side-drawer"
+import { SettingsDrawerTitle, SettingsSideDrawer } from "../settings-side-drawer"
 import { CustomAcpAgentForm } from "./custom-acp-agent-form"
 
 export function CustomAcpAgentDialog({
@@ -29,18 +29,19 @@ export function CustomAcpAgentDialog({
       <SettingsSideDrawer
         open={open}
         onClose={close}
-        labelledBy="custom-acp-editor-title"
-        closeLabel={t("common.close")}
       >
         <div className="flex shrink-0 items-center justify-between border-b border-separator-border/60 px-6 py-4">
-          <h3 id="custom-acp-editor-title" className="text-title-3-semibold text-text-primary">
-            {t("settings.registry.editCustom")}
-          </h3>
+          <SettingsDrawerTitle asChild>
+            <h3 className="text-title-3-semibold text-text-primary">
+              {t("settings.registry.editCustom")}
+            </h3>
+          </SettingsDrawerTitle>
           <Button
             type="button"
             size="sm"
             variant="ghost"
             onClick={close}
+            aria-label={t("common.close")}
             data-app-region="no-drag"
             className="size-8 p-0 [app-region:no-drag]"
           >

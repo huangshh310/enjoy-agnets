@@ -58,14 +58,11 @@ export function ProviderEditorDrawer({
   focusKey?: boolean
   motion?: boolean
 }) {
-  const t = useT()
   const open = Boolean(editor && preset)
   return (
     <SettingsSideDrawer
       open={open}
       onClose={onClose}
-      labelledBy="provider-editor-title"
-      closeLabel={t("common.close")}
       layer={layer}
       motion={motion}
     >
@@ -149,7 +146,7 @@ function EditorDrawerForm({
       className="flex h-full min-h-0 flex-1 flex-col"
     >
       <EditorDrawerHeader editor={editor} preset={preset} refs={refs} onClose={onClose} onOpenAgent={onOpenAgent} />
-      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-6 py-5">
+      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
         {secretBlocked ? <SecretWritePreflight className="mb-4" /> : null}
         {simple ? (
           <ProviderSimpleFields

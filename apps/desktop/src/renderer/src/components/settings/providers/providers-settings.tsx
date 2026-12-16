@@ -23,6 +23,7 @@ import { OFFICIAL_CREATE, officialProviderSearch, SETUP_GUIDE_FROM } from "@rend
 import { resumeSetupGuide } from "@renderer/components/setup-guide/setup-guide-store"
 import { isTransientProviderOrigin } from "@renderer/lib/provider-form-origin"
 import { ProviderPickPanel } from "./provider-pick-panel"
+import { focusComposerEndAfterPaint } from "@renderer/hooks/composer-focus"
 import { useChatReadiness } from "@renderer/hooks/use-chat-readiness"
 import { editTargetAction } from "./provider-edit-target"
 import { SettingsSideDrawer } from "../settings-side-drawer"
@@ -76,7 +77,9 @@ export function ProviderSettings() {
       return
     }
     if (isTransientProviderOrigin(search.from)) {
-      void navigate({ to: "/" })
+      void navigate({ to: "/" }).then(() => {
+        if (document.activeElement === document.body) focusComposerEndAfterPaint()
+      })
     }
   }
   const [pendingRemove, setPendingRemove] = useState<ProviderRemovePending | null>(null)
@@ -241,8 +244,6 @@ export function ProviderSettings() {
       <SettingsSideDrawer
         open={picking && !settings.editor}
         onClose={leaveOrigin}
-        labelledBy="provider-pick-title"
-        closeLabel={t("common.close")}
         motion={false}
       >
         <ProviderPickPanel

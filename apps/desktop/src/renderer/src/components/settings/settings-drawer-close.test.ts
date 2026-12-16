@@ -8,42 +8,22 @@ import { test } from "node:test"
 import { fileURLToPath } from "node:url"
 import {
   handleDrawerClosePointer,
-  isAppDialogOpen,
   isSettingsDrawerOpen,
-  markDrawerEscapeHandled,
-  shouldCloseDrawerOnEscape,
   shouldLeaveSettingsOnEscape
 } from "./settings-drawer-close.ts"
 
 const dir = dirname(fileURLToPath(import.meta.url))
 
-test("Esc 关闭：未 preventDefault 就关，其它键不关", () => {
-  assert.equal(shouldCloseDrawerOnEscape({ key: "Escape", defaultPrevented: false }), true)
-  assert.equal(shouldCloseDrawerOnEscape({ key: "Escape", defaultPrevented: true }), false)
-  assert.equal(shouldCloseDrawerOnEscape({ key: "Enter", defaultPrevented: false }), false)
-  assert.equal(shouldCloseDrawerOnEscape({ key: "Tab", defaultPrevented: false }), false)
-})
-
-test("SettingsSideDrawer 整层 no-drag，Esc 捕获并停冒泡", () => {
+test("settings drawer uses the shared modal layer, not a window Escape listener", () => {
   const src = readFileSync(join(dir, "settings-side-drawer.tsx"), "utf8")
-  assert.match(src, /shouldCloseDrawerOnEscape/)
-  assert.match(src, /isAppDialogOpen/)
-  assert.match(src, /markDrawerEscapeHandled/)
-  assert.match(src, /addEventListener\("keydown", onKeyDown, true\)/)
+  assert.match(src, /<Dialog open=\{open\} onOpenChange=/)
+  assert.match(src, /<DialogSurface/)
+  assert.match(src, /onCloseAutoFocus=/)
   assert.match(src, /data-settings-drawer="open"/)
   assert.match(src, /data-app-region="no-drag"/)
-  assert.match(src, /onClose\(\)/)
   assert.match(src, /aside[\s\S]*z-10/)
   assert.match(src, /top-9/)
-  assert.doesNotMatch(src, /fixed inset-0 /)
-})
-
-test("确认框开着时抽屉不抢 Esc", () => {
-  assert.equal(
-    isAppDialogOpen({ querySelector: (sel) => (sel.includes("dialog-content") ? {} : null) }),
-    true
-  )
-  assert.equal(isAppDialogOpen({ querySelector: () => null }), false)
+  assert.doesNotMatch(src, /addEventListener\("keydown"|<button/)
 })
 
 test("Esc 在供应商抽屉只关抽屉，不离开设置", () => {
@@ -89,18 +69,9 @@ test("Esc 无抽屉仍离开设置", () => {
   assert.match(nav, /shouldLeaveSettingsOnEscape/)
 })
 
-test("抽屉吃掉 Esc 后设置页不再回工位", () => {
-  const calls: string[] = []
-  markDrawerEscapeHandled({
-    preventDefault: () => calls.push("prevent"),
-    stopPropagation: () => calls.push("stop"),
-    stopImmediatePropagation: () => calls.push("immediate")
-  })
-  assert.deepEqual(calls, ["prevent", "stop", "immediate"])
-  assert.equal(
-    isSettingsDrawerOpen({ querySelector: (sel) => (sel.includes("data-settings-drawer") ? {} : null) }),
-    true
-  )
+test("the settings route can identify an open drawer", () => {
+  assert.equal(isSettingsDrawerOpen({ querySelector: (sel) => sel.includes("data-settings-drawer") ? {} : null }), true)
+  assert.equal(isSettingsDrawerOpen({ querySelector: () => null }), false)
 })
 
 test("关闭钮 pointerdown 先 preventDefault 再关，右键不关", () => {

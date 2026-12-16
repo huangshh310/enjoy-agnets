@@ -677,7 +677,12 @@ test("glass 无 GPU 回退的底色还是测试里假设的那几个（改了要
   assert.match(flat, /html:not\(\[data-gpu-compositing="on"\]\) aside\.rounded-3xl \{ background-color: #fafafa !important; \}/)
   assert.match(flat, /html\.dark:not\(\[data-gpu-compositing="on"\]\) aside\.rounded-3xl \{ background-color: #1c1c1c !important; \}/)
   assert.match(flat, /html\.dark:not\(\[data-gpu-compositing="on"\]\) \[data-shell-canvas\] \{ background-color: var\(--color-neutral-900\) !important; \}/)
-  assert.match(src("components/settings/settings-side-drawer.tsx"), /<aside[\s\S]*?rounded-3xl/)
+  const drawer = src("components/settings/settings-side-drawer.tsx")
+  assert.match(drawer, /<aside[\s\S]*?data-settings-drawer-surface[\s\S]*?bg-background-primary-default/)
+  assert.doesNotMatch(drawer, /rounded-3xl/)
+  const drawerGlassFallback = glassCss.replace(/\s+/g, " ")
+  assert.match(drawerGlassFallback, /html\[data-skin="glass"\]:not\(\[data-gpu-compositing="on"\]\) \[data-settings-drawer-surface\],[^{]*\{\s*--color-background-primary-default: #fafafa;/)
+  assert.match(drawerGlassFallback, /html\.dark\[data-skin="glass"\]:not\(\[data-gpu-compositing="on"\]\) \[data-settings-drawer-surface\],[^{]*\{\s*--color-background-primary-default: #1c1c1c;/)
 })
 
 test("琥珀主按钮固定 500 底 + 墨色字 #1A1612（没有开关）；其它四色 700 底白字", () => {

@@ -48,10 +48,10 @@ export function ProviderEditorFields({
   return (
     <Tabs defaultValue="connection" className="w-full">
       {/* 顶部 Tab 导航栏 */}
-      <TabsList className="grid w-full grid-cols-4 rounded-xl bg-background-tertiary-default p-1 mb-2">
+      <TabsList className="mb-2 grid h-auto w-full grid-cols-4 rounded-lg border border-separator-border bg-background-secondary-default p-1">
         <TabsTrigger
           value="connection"
-          className="gap-1.5 text-caption-1-medium py-1.5 rounded-lg data-[state=active]:bg-background-primary-default data-[state=active]:text-text-primary data-[state=active]:shadow-xs"
+          className="min-w-0 gap-1.5 rounded-md px-1.5 py-1.5 text-caption-1-medium data-[state=active]:bg-background-primary-default data-[state=active]:text-text-primary data-[state=active]:shadow-none max-[540px]:[&>svg]:hidden"
         >
           <RiLinkM className="size-3.5" />
           <span>{t("settings.providers.tabConnection")}</span>
@@ -60,7 +60,7 @@ export function ProviderEditorFields({
 
         <TabsTrigger
           value="models"
-          className="gap-1.5 text-caption-1-medium py-1.5 rounded-lg data-[state=active]:bg-background-primary-default data-[state=active]:text-text-primary data-[state=active]:shadow-xs"
+          className="min-w-0 gap-1.5 rounded-md px-1.5 py-1.5 text-caption-1-medium data-[state=active]:bg-background-primary-default data-[state=active]:text-text-primary data-[state=active]:shadow-none max-[540px]:[&>svg]:hidden"
         >
           <RiRobot2Line className="size-3.5" />
           <span>{t("settings.providers.tabModels")}</span>
@@ -69,7 +69,7 @@ export function ProviderEditorFields({
 
         <TabsTrigger
           value="params"
-          className="gap-1.5 text-caption-1-medium py-1.5 rounded-lg data-[state=active]:bg-background-primary-default data-[state=active]:text-text-primary data-[state=active]:shadow-xs"
+          className="min-w-0 gap-1.5 rounded-md px-1.5 py-1.5 text-caption-1-medium data-[state=active]:bg-background-primary-default data-[state=active]:text-text-primary data-[state=active]:shadow-none max-[540px]:[&>svg]:hidden"
         >
           <RiEqualizerLine className="size-3.5" />
           <span>{t("settings.providers.tabParams")}</span>
@@ -77,7 +77,7 @@ export function ProviderEditorFields({
 
         <TabsTrigger
           value="overrides"
-          className="gap-1.5 text-caption-1-medium py-1.5 rounded-lg data-[state=active]:bg-background-primary-default data-[state=active]:text-text-primary data-[state=active]:shadow-xs"
+          className="min-w-0 gap-1.5 rounded-md px-1.5 py-1.5 text-caption-1-medium data-[state=active]:bg-background-primary-default data-[state=active]:text-text-primary data-[state=active]:shadow-none max-[540px]:[&>svg]:hidden"
         >
           <RiCodeSSlashLine className="size-3.5" />
           <span>{t("settings.providers.tabOverrides")}</span>

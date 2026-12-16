@@ -53,9 +53,11 @@ test("无 GPU 侧栏不清掉 :focus-visible 的 box-shadow（焦点环）", () 
 
 test("设置侧边抽屉打开后把焦点移进 panel", () => {
   const src = read("apps/desktop/src/renderer/src/components/settings/settings-side-drawer.tsx")
-  assert.match(src, /panelRef/)
-  assert.match(src, /target\.focus\(\)/)
-  assert.match(src, /tabIndex=\{-1\}/)
+  assert.match(src, /<DialogSurface/)
+  assert.match(src, /onCloseAutoFocus=/)
+  assert.match(src, /target\.focus\(\{ preventScroll: true \}\)/)
+  const primitives = read("packages/ui/components/ui/dialog.tsx")
+  assert.match(primitives, /function DialogSurface[\s\S]*?<DialogPrimitive.Content/)
 })
 
 test("tabs / scroll-area 用 focus-ring，避免双环 / Windows HC 丢指示", () => {

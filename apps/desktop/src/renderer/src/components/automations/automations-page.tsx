@@ -1,7 +1,7 @@
 /**
  * 本机 Automations：列表 + 380px 抽屉。Chat `#/automations` 与设置段共用。
  */
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import type { Automation } from "@enjoy-agents/ipc-contract"
@@ -43,30 +43,91 @@ export function AutomationsPage() {
   const [draft, setDraft] = useState<AutomationDraft | null>(null)
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   const baselineRef = useRef<AutomationDraft | null>(null)
+  const confirmOpener = useRef<HTMLElement | null>(null)
+  const draftOpener = useRef<HTMLElement | null>(null)
+  const discardReturn = useRef<HTMLElement | null>(null)
   const [saving, setSaving] = useState(false)
   const [runningId, setRunningId] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [now] = useState(() => Date.now())
 
+  // The dialog is visible before Radix registers its passive Escape listener.
+  // Give the top discard prompt ownership as soon as it commits to the DOM.
+  useLayoutEffect(() => {
+    if (!confirmDiscard) return
+    function onDiscardEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return
+      const top = [...document.querySelectorAll('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]')].at(-1)
+      if (!top?.querySelector('[data-testid="automation-discard-form"]')) return
+      event.preventDefault()
+      if (!event.repeat) setConfirmDiscard(false)
+    }
+    window.addEventListener("keydown", onDiscardEscape, true)
+    return () => window.removeEventListener("keydown", onDiscardEscape, true)
+  }, [confirmDiscard])
+
   function openDraft(next: AutomationDraft) {
+    const active = document.activeElement
+    draftOpener.current = active instanceof HTMLElement && active !== document.body ? active : null
+    discardReturn.current = null
     baselineRef.current = next
     setConfirmDiscard(false)
     setDraft(next)
   }
 
-  function closeDraft() {
+  function closeDraft(deferFocus = false) {
     baselineRef.current = null
+    confirmOpener.current = null
     setConfirmDiscard(false)
     setDraft(null)
-    applyAutomationDrawerCloseFocus()
+    if (!deferFocus) applyAutomationDrawerCloseFocus()
+  }
+
+  function discardDraft() {
+    discardReturn.current = draftOpener.current
+    closeDraft(true)
   }
 
   function requestClose() {
     if (draft && baselineRef.current && isDraftDirty(draft, baselineRef.current)) {
+      rememberConfirmOpener()
       setConfirmDiscard(true)
       return
     }
     closeDraft()
+  }
+
+  function rememberConfirmOpener() {
+    const active = document.activeElement
+    confirmOpener.current = active instanceof HTMLElement && active.closest("[data-settings-drawer-surface]")
+      ? active
+      : null
+  }
+
+  function restoreConfirmOpener(event: Event) {
+    const target = confirmOpener.current
+    confirmOpener.current = null
+    if (!target?.isConnected) return
+    event.preventDefault()
+    target.focus({ preventScroll: true })
+  }
+
+  function restoreAfterDiscard(event: Event) {
+    const target = discardReturn.current
+    discardReturn.current = null
+    if (!target) {
+      restoreConfirmOpener(event)
+      return
+    }
+    event.preventDefault()
+    // The confirmation still owns focus while its exit animation plays.
+    // Restore only after its scope has unmounted, without stealing new focus.
+    queueMicrotask(() => {
+      if (target.isConnected && !target.closest("[inert], [aria-hidden=true]") &&
+        target.ownerDocument.activeElement === target.ownerDocument.body) {
+        target.focus({ preventScroll: true })
+      }
+    })
   }
 
   const automationsQuery = useQuery({
@@ -197,7 +258,10 @@ export function AutomationsPage() {
         onChange={(patch) => setDraft((current) => (current ? { ...current, ...patch } : current))}
         onSave={() => draft && void persist(draft)}
         onRun={() => void runDraft()}
-        onRemove={() => setConfirmDelete(true)}
+        onRemove={() => {
+          rememberConfirmOpener()
+          setConfirmDelete(true)
+        }}
       />
       <ConfirmDialog
         open={confirmDelete}
@@ -205,6 +269,7 @@ export function AutomationsPage() {
         description={t("studio.automations.deleteDesc", { name: draft?.name ?? "" })}
         confirmLabel={t("common.delete")}
         destructive
+        onCloseAutoFocus={restoreConfirmOpener}
         onOpenChange={setConfirmDelete}
         onConfirm={() => void removeDraft()}
       />
@@ -215,8 +280,10 @@ export function AutomationsPage() {
         confirmLabel={t("studio.automations.discardConfirm")}
         cancelLabel={t("studio.automations.keepEditing")}
         destructive
+        testId="automation-discard-form"
+        onCloseAutoFocus={restoreAfterDiscard}
         onOpenChange={setConfirmDiscard}
-        onConfirm={closeDraft}
+        onConfirm={discardDraft}
       />
     </div>
   )

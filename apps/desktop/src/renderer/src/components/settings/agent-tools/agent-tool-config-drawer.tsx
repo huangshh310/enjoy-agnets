@@ -32,8 +32,6 @@ export function AgentToolConfigDrawer({
       <SettingsSideDrawer
         open={open}
         onClose={close}
-        labelledBy="agent-tool-config-title"
-        closeLabel={t("settings.agentTools.close")}
         widthClass={AGENT_CONFIG_DRAWER_WIDTH_CLASS}
       >
         <AgentToolConfigHeader tool={tool} actions={actions} onClose={close} />
