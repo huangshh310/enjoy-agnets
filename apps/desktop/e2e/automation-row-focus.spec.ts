@@ -76,8 +76,10 @@ test("自动化抽屉：Esc 回行且无环；取消放弃恢复编辑焦点", a
     await name.fill("午间改动复盘（未保存）")
     const discard = window.getByRole("dialog", { name: "放弃未保存的修改？" })
     await window.keyboard.press("Escape")
+    // Deliberately press Escape on first visibility, before waiting for modal autofocus.
     await expect(discard).toBeVisible()
     await window.keyboard.press("Escape")
+    await expect(discard.and(window.locator('[data-state="open"]'))).toHaveCount(0)
     await expect(discard).toHaveCount(0)
     await expect(name).toBeFocused()
     await expect(name).toHaveValue("午间改动复盘（未保存）")
@@ -86,6 +88,7 @@ test("自动化抽屉：Esc 回行且无环；取消放弃恢复编辑焦点", a
 
     await window.keyboard.press("Escape")
     await expect(discard).toBeVisible()
+    await expect(discard.getByRole("button", { name: "继续编辑", exact: true })).toBeFocused()
     await discard.getByRole("button", { name: "放弃", exact: true }).click()
     await expect(drawer).toHaveCount(0)
     await expect(openBtn).toBeFocused()

@@ -1,7 +1,7 @@
 /**
  * 本机 Automations：列表 + 380px 抽屉。Chat `#/automations` 与设置段共用。
  */
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import type { Automation } from "@enjoy-agents/ipc-contract"
@@ -50,6 +50,21 @@ export function AutomationsPage() {
   const [runningId, setRunningId] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [now] = useState(() => Date.now())
+
+  // The dialog is visible before Radix registers its passive Escape listener.
+  // Give the top discard prompt ownership as soon as it commits to the DOM.
+  useLayoutEffect(() => {
+    if (!confirmDiscard) return
+    function onDiscardEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return
+      const top = [...document.querySelectorAll('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]')].at(-1)
+      if (!top?.querySelector('[data-testid="automation-discard-form"]')) return
+      event.preventDefault()
+      if (!event.repeat) setConfirmDiscard(false)
+    }
+    window.addEventListener("keydown", onDiscardEscape, true)
+    return () => window.removeEventListener("keydown", onDiscardEscape, true)
+  }, [confirmDiscard])
 
   function openDraft(next: AutomationDraft) {
     const active = document.activeElement
@@ -265,6 +280,7 @@ export function AutomationsPage() {
         confirmLabel={t("studio.automations.discardConfirm")}
         cancelLabel={t("studio.automations.keepEditing")}
         destructive
+        testId="automation-discard-form"
         onCloseAutoFocus={restoreAfterDiscard}
         onOpenChange={setConfirmDiscard}
         onConfirm={discardDraft}
