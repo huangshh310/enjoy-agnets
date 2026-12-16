@@ -7,6 +7,8 @@ export type RightPaneKind = (typeof RIGHT_PANE_KINDS)[number]
 export type RightPaneTab = {
   id: string
   kind: RightPaneKind
+  /** Monotonic within the current workbench; used only for UI labels. */
+  ordinal?: number
   /** 浏览器标签当前预览的 http(s) 地址。 */
   url?: string
 }
