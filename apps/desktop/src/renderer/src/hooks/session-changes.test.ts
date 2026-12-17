@@ -35,7 +35,9 @@ test("接线：空态「N 项」与审查栏都吃会话口径", () => {
     new URL("../components/ai-chat/right-pane/views/review/use-review-view-model.ts", import.meta.url),
     "utf8"
   )
-  assert.match(vm, /useFallbackEmptyLastTurn\(scope, lastTurnPaths\.length, sessionPaths \? 0 : props\.changes\.length/)
+  assert.match(vm, /const workspaceReview = active && scope !== "session"/)
+  assert.match(vm, /useFallbackEmptyLastTurn\(workspaceReview, scope, lastTurnPaths\.length, sessionPaths \? 0 : props\.changes\.length, setScope\)/)
+  assert.match(vm, /if \(active && scope === "last-turn" && lastTurnCount === 0 && changeCount > 0\)/)
 })
 
 test("luna P2：侧栏当前行 +/- 走会话口径；只读会话不出 +N；不可信回落整仓", async () => {

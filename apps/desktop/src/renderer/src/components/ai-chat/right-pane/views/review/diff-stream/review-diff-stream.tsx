@@ -23,6 +23,7 @@ export function ReviewDiffStream(props: {
   options: ReviewOptions
   palette?: DiffPalette
   allExpanded: boolean
+  autoSelect?: boolean
   selectedFilePath: string | null
   selectedFileContent: string
   onSelectFile: (path: string) => void
@@ -86,6 +87,7 @@ export function ReviewDiffStream(props: {
         selectedFilePath={selectedFilePath}
         selectedFileContent={selectedFileContent}
         onSelectFile={onSelectFile}
+        autoSelect={props.autoSelect}
         options={options}
         palette={palette}
       />

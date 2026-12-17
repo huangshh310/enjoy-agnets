@@ -441,19 +441,20 @@ test("recorded review: same-file writes stay separate across sessions and restar
 
     app = await relaunchElectron(env)
     const page = await reviewTestWindow(app)
+    writeFileSync(manualFile, "manually edited\n")
     const alpha = await writeReviewFixture(page, "alpha")
     expect(readFileSync(sharedFile, "utf8")).toBe("recorded-review-alpha\n")
     await page.getByTestId("sidebar-new-session").click()
     const bravo = await writeReviewFixture(page, "bravo")
     expect(bravo).not.toBe(alpha)
     expect(readFileSync(sharedFile, "utf8")).toBe("recorded-review-bravo\n")
-    writeFileSync(manualFile, "manually edited\n")
 
     await openRecordedReview(page)
     await expectRecordedWrite(page, "bravo")
     await page.getByTestId("review-session-to-workspace").click()
     const panel = page.getByTestId("right-pane-shell")
     await expect(panel.getByText("manual.txt", { exact: true }).first()).toBeVisible()
+    await expectDuplicateReviewScope(page, panel)
     await openRecordedReview(page)
 
     await selectReviewSession(page, alpha)
@@ -488,6 +489,115 @@ test("recorded review: same-file writes stay separate across sessions and restar
   } finally {
     if (app) await closeForRelaunch(app)
     rmSync(fixture, { recursive: true, force: true })
+  }
+})
+
+async function expectDuplicateReviewScope(page: Page, panel: Locator) {
+  const active = panel.locator("[data-inspector-tab-body]:not([hidden])")
+  const row = (file: string) => active.locator(`[data-testid="review-file-tree-file"][data-path="${file}"]`)
+  await row("manual.txt").click()
+  await panel.getByRole("button", { name: "Open a pane", exact: true }).click()
+  await page.getByRole("menuitem").filter({ has: page.getByText("Review", { exact: true }) }).click()
+  await active.getByRole("button", { name: "Workspace changes", exact: true }).click()
+  await page.getByRole("menuitemradio", { name: "Last turn", exact: true }).click()
+  await expect(page.getByRole("menu")).toHaveCount(0)
+  for (const tab of ["Review 2", "Review", "Review 2"]) {
+    await panel.getByRole("button", { name: tab, exact: true }).click()
+    await expect(active.getByRole("button", { name: "Last turn", exact: true })).toBeVisible()
+    await expect(row("recorded-review.txt")).toBeVisible()
+    await expect(row("manual.txt")).toHaveCount(0)
+    await expect(active.locator('[data-review-diff-path="recorded-review.txt"]')).toBeVisible()
+  }
+  await captureDockSurface(page, "review-last-turn")
+}
+
+async function captureDockSurface(page: Page, name: string) {
+  if (process.env.ENJOY_E2E_WORKBENCH_EVIDENCE !== "1") return
+  const output = join(process.cwd(), "test-results", "workbench-evidence")
+  mkdirSync(output, { recursive: true })
+  await page.screenshot({ path: join(output, `${name}.png`), animations: "disabled", scale: "css" })
+}
+
+test("Files uses a compact tree at narrow widths and saves only from the focused editor", async () => {
+  test.setTimeout(90_000)
+  const root = mkdtempSync(join(tmpdir(), "enjoy-dock-files-"))
+  const workspace = join(root, "workspace")
+  mkdirSync(workspace)
+  const note = join(workspace, "note.txt")
+  const large = join(workspace, "large.txt")
+  writeFileSync(note, "original")
+  writeFileSync(large, "x".repeat(200_001))
+  writeFileSync(join(workspace, "slow.txt"), "")
+  writeFileSync(join(workspace, "fast.txt"), "")
+  const app = await relaunchElectron({
+    ...process.env,
+    ENJOY_E2E_STUB: "1", ENJOY_E2E_LANG: "en", ENJOY_E2E_CHAT_READY: "key",
+    ENJOY_E2E_WORKSPACE: workspace, ENJOY_E2E_USERDATA: join(root, "profile")
+  })
+  try {
+    const page = await firstWindow(app)
+    await page.setViewportSize({ width: 375, height: 520 })
+    await page.getByRole("button", { name: "Expand changes pane", exact: true }).click()
+    const shell = page.getByTestId("right-pane-shell")
+    await shell.locator('[data-pane-pick="files"]').click()
+    const active = shell.locator("[data-inspector-tab-body]:not([hidden])")
+    const row = (file: string) => active.locator(`[data-testid="files-tree-row"][data-path="${file}"]`)
+    const editor = active.getByTestId("files-document-editor")
+    const lines = editor.locator(".view-lines")
+    await row("note.txt").click()
+    const expandTree = active.getByRole("button", { name: "Expand file tree", exact: true })
+    const hideTree = active.getByRole("button", { name: "Hide file tree", exact: true })
+    await expect(expandTree).toBeVisible()
+    await expect(lines).toContainText("original")
+    await lines.click()
+    await page.keyboard.press("ControlOrMeta+a")
+    await page.keyboard.insertText("updated")
+    await expect(lines).toContainText("updated")
+    await expandTree.click()
+    const filter = active.getByTestId("files-tree-filter")
+    await filter.focus()
+    await page.keyboard.press("ControlOrMeta+s")
+    expect(readFileSync(note, "utf8")).toBe("original")
+    await hideTree.click()
+    await expect(lines).toContainText("updated")
+    await lines.click()
+    await page.keyboard.press("ControlOrMeta+s")
+    await expect.poll(() => readFileSync(note, "utf8")).toBe("updated")
+    await expect(active.getByRole("button", { name: "Save", exact: true })).toBeDisabled()
+    await captureDockSurface(page, "files-compact-editor")
+    await expandTree.click()
+    await row("large.txt").click()
+    await expect(active.getByRole("status")).toHaveText("Large file · read-only preview")
+    await expect(editor).toHaveCount(0)
+    await expect(active.getByRole("button", { name: "Save", exact: true })).toHaveCount(0)
+    expect(readFileSync(large, "utf8")).toHaveLength(200_001)
+
+    // 只替换本测试隔离进程的读取。快文件先显示，慢文件结果迟到时不可覆盖。
+    await app.evaluate(({ ipcMain }) => {
+      const bridge = globalThis as typeof globalThis & { finishSlowFile?: (text: string) => void }
+      ipcMain.removeHandler("workspace.readFile")
+      ipcMain.handle("workspace.readFile", (_event, request: { path: string }) => {
+        if (request.path === "slow.txt") return new Promise<string>((resolve) => { bridge.finishSlowFile = resolve })
+        return request.path === "fast.txt" ? "fast contents" : ""
+      })
+    })
+    await expandTree.click()
+    await row("slow.txt").click()
+    await expect(active.getByRole("status")).toHaveText("Loading file…")
+    await expect.poll(() => app.evaluate(() => "finishSlowFile" in globalThis)).toBe(true)
+    await expandTree.click()
+    await row("fast.txt").click()
+    await expect(lines).toContainText("fast contents")
+    await app.evaluate(() => {
+      const bridge = globalThis as typeof globalThis & { finishSlowFile?: (text: string) => void }
+      bridge.finishSlowFile?.("stale contents")
+    })
+    await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+    await expect(lines).toContainText("fast contents")
+    await expect(active.getByTestId("files-toolbar")).toContainText("fast.txt")
+  } finally {
+    await closeForRelaunch(app)
+    rmSync(root, { recursive: true, force: true })
   }
 })
 
@@ -529,7 +639,7 @@ async function openRecordedReview(page: Page) {
   const panel = page.getByTestId("right-pane-shell")
   const scope = panel.getByRole("button", { name: /^(Workspace changes|Last turn)$/, exact: true })
   await scope.click()
-  await page.getByRole("menuitem").filter({ hasText: "Session changes" }).click()
+  await page.getByRole("menuitemradio", { name: "Session changes", exact: true }).click()
   await expect(recorded).toBeVisible()
 }
 

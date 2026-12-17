@@ -2,7 +2,7 @@
  * 文件视图：左侧可拖拽改宽的目录树 + 右侧预览。
  * 知识库 / 只读来源带 reveal.view=preview 时走只读「查看文件」，不进审查栏。
  */
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { RiFolder3Line } from "@remixicon/react"
 import { remapAfterMove } from "@enjoy-agents/ipc-contract"
 import { QuietIconButton } from "@/components/base/buttons/quiet-icon-button"
@@ -18,37 +18,51 @@ import { SourceFilePreview } from "../../source-file-preview"
 import { useSourceFileReveal } from "../../thread/sources/source-file-reveal"
 import { sameReviewPath } from "./review/same-review-path"
 import { FilesPreviewEditor } from "./files-preview-editor"
+import { useFilesDocument } from "./use-files-document"
 import { FilesSplit } from "./files-split"
 import { FilesTree } from "./files-tree"
 import { moveFailureCopy } from "./files-move-error"
 import { useT } from "@renderer/i18n"
 
-const MAX_PREVIEW_CHARS = 200_000
+export function FilesView({ workspaceId, active = true }: { workspaceId: string | null; active?: boolean }) {
+  const t = useT()
+  if (!workspaceId) {
+    return <p className="px-4 py-5 text-caption-1-medium text-text-secondary">{t("chat.openFolderFirst")}</p>
+  }
+  return <WorkspaceFiles key={workspaceId} workspaceId={workspaceId} active={active} />
+}
 
-export function FilesView({ workspaceId }: { workspaceId: string | null }) {
+function WorkspaceFiles({ workspaceId, active }: { workspaceId: string; active: boolean }) {
   const t = useT()
   const reveal = useSourceFileReveal((state) => state.reveal)
+  const sessionId = useChatStore((state) => state.sessionId)
   const selectedFilePath = useChatStore((state) => state.selectedFilePath)
   const selectedFileContent = useChatStore((state) => state.selectedFileContent)
-  const [path, setPath] = useState<string | null>(null)
-  const [content, setContent] = useState("")
-  const [error, setError] = useState<string | null>(null)
   const [moveError, setMoveError] = useState<string | null>(null)
   const [treeOpen, setTreeOpen] = useState(true)
   const [treeEpoch, setTreeEpoch] = useState(0)
-  // 只读预览一进来就走查看文件，不要等本地 path 对齐后才切，否则会闪可写 Monaco。
-  const readOnly = reveal?.view === "preview" && Boolean(reveal.path)
-  const displayPath = readOnly ? reveal.path : path
-  const storeSeed =
-    readOnly &&
-    selectedFileContent &&
-    sameReviewPath(selectedFilePath ?? "", displayPath ?? "")
-      ? selectedFileContent
-      : ""
-  const displayContent = content || storeSeed
+  const [compact, setCompact] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const document = useFilesDocument(workspaceId, t("chat.couldNotRead"), t("chat.couldNotWrite"))
+  const { doc, open } = document
+  const [source, setSource] = useState<{ path: string; content: string } | null>(null)
+  const sourcePath = reveal?.view === "preview" ? reveal.path : null
+  const displayPath = sourcePath ?? doc?.path
+  const sourceSeed = sourcePath && sameReviewPath(selectedFilePath ?? "", sourcePath) ? selectedFileContent : ""
+  const dirty = doc?.status === "complete" && doc.draft !== doc.content
+  const showSave = !sourcePath && doc?.status === "complete" && !(compact && treeOpen)
 
   useEffect(() => {
-    if (!workspaceId) return
+    const root = rootRef.current
+    if (!root) return
+    const resize = new ResizeObserver(([entry]) => {
+      if (entry.contentRect.width > 0) setCompact(entry.contentRect.width < 390)
+    })
+    resize.observe(root)
+    return () => resize.disconnect()
+  }, [])
+
+  useEffect(() => {
     // 工作区级已在 useWorkspaceChangeInvalidation watch；这里幂等重订，只刷新树。
     // 噪声目录丢掉，连续保存合并成一次，避免整棵树按文件数拆掉重建。
     void getIde().workspace.watch({ workspaceId })
@@ -67,82 +81,93 @@ export function FilesView({ workspaceId }: { workspaceId: string | null }) {
   }, [workspaceId])
 
   async function moveEntry(from: string, toDir: string) {
-    if (!workspaceId) return
+    if (document.saving || doc?.status === "loading") return
     setMoveError(null)
     try {
       const result = (await getIde().workspace.move({ workspaceId, from, toDir })) as {
         to: string
       }
-      setPath((current) => (current ? remapAfterMove(current, from, result.to) : current))
+      document.movePath((path) => remapAfterMove(path, from, result.to))
       setTreeEpoch((value) => value + 1)
     } catch (caught) {
       setMoveError(moveFailureCopy(caught, t))
     }
   }
 
-  async function openFile(nextPath: string) {
-    if (!workspaceId) return
-    setPath(nextPath)
-    setError(null)
+  useEffect(() => {
+    if (!sourcePath || !active) return
+    setTreeOpen(false)
+    let current = true
+    void readWorkspaceFile(workspaceId, sourcePath).then((content) => {
+      if (current) setSource({ path: sourcePath, content: content.slice(0, 200_000) })
+    }, () => {
+      if (current) setSource(null)
+    })
+    return () => { current = false }
+  }, [sourcePath, active, workspaceId])
+
+  function openFile(path: string) {
+    useSourceFileReveal.getState().setReveal(null)
     setMoveError(null)
-    try {
-      const text = await readWorkspaceFile(workspaceId, nextPath)
-      setContent(text.length > MAX_PREVIEW_CHARS ? `${text.slice(0, MAX_PREVIEW_CHARS)}\n…` : text)
-    } catch (caught) {
-      setContent("")
-      setError(caught instanceof Error ? caught.message : t("chat.couldNotRead"))
+    if (compact) {
+      rootRef.current?.querySelector<HTMLButtonElement>("[data-files-tree-toggle]")?.focus()
+      setTreeOpen(false)
     }
+    if (doc?.path !== path || doc.status === "error") void open(path)
   }
 
-  useEffect(() => {
-    if (reveal?.view !== "preview" || !reveal.path || !workspaceId) return
-    void openFile(reveal.path)
-  }, [reveal?.path, reveal?.view, workspaceId])
-
-  const preview =
-    workspaceId && readOnly && displayPath ? (
-      <SourceFilePreview path={displayPath} content={displayContent} />
-    ) : workspaceId ? (
-      <FilesPreviewEditor workspaceId={workspaceId} path={path} content={content} error={error} />
-    ) : (
-    <p className="flex h-full items-center justify-center px-3 text-center text-caption-1-medium text-text-tertiary">
-      {t("chat.openFolderFirst")}
-    </p>
+  const sourceContent = source?.path === sourcePath ? source.content : sourceSeed
+  const preview = sourcePath ? (
+    <SourceFilePreview path={sourcePath} content={sourceContent} />
+  ) : (
+    <FilesPreviewEditor
+      key={doc?.id}
+      path={doc?.path} status={doc?.status} draft={doc?.draft} error={doc?.error}
+      onEdit={document.edit} onSave={() => { if (active) void document.save(sessionId) }}
+    />
   )
-  const tree = workspaceId ? (
+  const tree = (
     <FilesTree
-      key={`${workspaceId}-${treeEpoch}`}
+      key={treeEpoch}
       workspaceId={workspaceId}
-      selectedPath={path}
-      onSelectFile={(next) => void openFile(next)}
+      selectedPath={displayPath ?? null}
+      onSelectFile={openFile}
       onMove={(from, toDir) => void moveEntry(from, toDir)}
     />
-  ) : (
-    <p className="flex h-full items-center justify-center px-3 text-center text-caption-1-medium text-text-tertiary">
-      {t("chat.openFolderFirst")}
-    </p>
   )
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex h-9 shrink-0 items-center gap-2 border-b border-separator-border px-2">
+    <div ref={rootRef} className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <div data-testid="files-toolbar" className="flex h-9 shrink-0 items-center gap-1.5 border-b border-separator-border px-2">
         <QuietIconButton
           icon={RiFolder3Line}
+          data-files-tree-toggle=""
           aria-label={treeOpen ? t("chat.hideTree") : t("chat.showTree")}
           title={treeOpen ? t("chat.hideTree") : t("chat.showTree")}
           aria-pressed={treeOpen}
-          onClick={() => setTreeOpen((open) => !open)}
-          className={treeOpen ? "bg-background-secondary-default text-text-primary" : undefined}
+          onClick={() => setTreeOpen((value) => !value)}
+          className={treeOpen ? "rounded-sm bg-background-secondary-default text-text-primary" : "rounded-sm"}
         />
-        <p
-          className={`min-w-0 flex-1 truncate font-mono text-caption-1-medium ${
-            moveError ? "text-text-error-primary" : "text-text-tertiary"
-          }`}
-        >
-          {moveError ?? path ?? t("chat.openAFile")}
-        </p>
+        <span title={displayPath} className="min-w-0 flex-1 truncate text-caption-1-medium text-text-primary">
+          {displayPath?.split(/[\\/]/).pop() ?? t("chat.paneFiles")}
+        </span>
+        {showSave && dirty ? (
+          <>
+            <span aria-hidden="true" title={t("chat.unsavedFile")} className="size-1.5 shrink-0 rounded-full bg-text-secondary" />
+            <span className="sr-only">{t("chat.unsavedFile")}</span>
+          </>
+        ) : null}
+        {showSave ? (
+          <button
+            type="button"
+            disabled={!dirty || document.saving}
+            onClick={() => void document.save(sessionId)}
+            className="h-7 shrink-0 rounded-sm px-2 text-caption-1-medium text-text-primary outline-none hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring disabled:opacity-50"
+          >{document.saving ? t("chat.savingFile") : t("chat.saveFile")}</button>
+        ) : null}
       </div>
-      {treeOpen ? <FilesSplit tree={tree}>{preview}</FilesSplit> : preview}
+      {moveError || document.error ? <p role="alert" className="break-words px-3 py-2 text-caption-1-medium text-text-error-primary">{moveError ?? document.error}</p> : null}
+      {treeOpen ? (compact ? tree : <FilesSplit tree={tree}>{preview}</FilesSplit>) : preview}
     </div>
   )
 }
