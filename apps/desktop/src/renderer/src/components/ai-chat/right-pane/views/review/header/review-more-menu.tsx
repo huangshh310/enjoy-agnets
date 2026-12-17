@@ -8,6 +8,7 @@ import {
   RiCheckLine,
   RiFileCopyLine,
   RiFileTextLine,
+  RiFolder6Line,
   RiFontSize,
   RiMoreFill,
   RiRefreshLine,
@@ -39,6 +40,7 @@ export function ReviewMoreMenu(props: {
   onToggleOption: (key: keyof ReviewOptions) => void
   onRefresh?: () => void
   isRefreshing?: boolean
+  showFileTreeToggle?: boolean
   onCopyApplyCmd?: () => void
   onCopyUnifiedDiff?: () => void
 }) {
@@ -49,6 +51,7 @@ export function ReviewMoreMenu(props: {
     onToggleOption,
     onRefresh,
     isRefreshing,
+    showFileTreeToggle,
     onCopyApplyCmd,
     onCopyUnifiedDiff
   } = props
@@ -107,6 +110,13 @@ export function ReviewMoreMenu(props: {
           openedByPointer.current = false
         }}
       >
+        {showFileTreeToggle ? (
+          <DropdownMenuItem onSelect={() => onToggleOption("fileTreeVisible")}>
+            <RiFolder6Line className="size-4 text-text-tertiary" />
+            <span>{t("chat.reviewToggleFileTree")}</span>
+            {options.fileTreeVisible ? <RiCheckLine className="ml-auto size-4" /> : null}
+          </DropdownMenuItem>
+        ) : null}
         {onRefresh ? (
           <>
             <DropdownMenuItem
@@ -178,9 +188,9 @@ export function ReviewMoreMenu(props: {
 
         <ReviewDiffPaletteMenu palette={palette} onPalette={onPalette} />
 
-        <DropdownMenuSeparator />
+        {onCopyUnifiedDiff || onCopyApplyCmd ? <DropdownMenuSeparator /> : null}
 
-        <DropdownMenuItem
+        {onCopyUnifiedDiff ? <DropdownMenuItem
           onClick={handleCopyDiff}
           className="flex items-center justify-between py-1.5 px-2 text-caption-1-medium cursor-pointer"
         >
@@ -189,9 +199,9 @@ export function ReviewMoreMenu(props: {
             <span>{t("chat.reviewCopyUnifiedDiff")}</span>
           </div>
           {copiedDiff ? <span className="text-caption-2-regular text-state-success-text">{t("chat.reviewCopied")}</span> : null}
-        </DropdownMenuItem>
+        </DropdownMenuItem> : null}
 
-        <DropdownMenuSub>
+        {onCopyApplyCmd ? <DropdownMenuSub>
           <DropdownMenuSubTrigger className="flex items-center gap-2 py-1.5 px-2 text-caption-1-medium cursor-pointer">
             <RiTerminalBoxLine className="size-4 text-text-tertiary" />
             <span>{t("chat.reviewAdvanced")}</span>
@@ -205,7 +215,7 @@ export function ReviewMoreMenu(props: {
               {copiedApply ? <span className="text-caption-2-regular text-state-success-text">{t("chat.reviewCopied")}</span> : null}
             </DropdownMenuItem>
           </DropdownMenuSubContent>
-        </DropdownMenuSub>
+        </DropdownMenuSub> : null}
       </DropdownMenuContent>
     </DropdownMenu>
   )

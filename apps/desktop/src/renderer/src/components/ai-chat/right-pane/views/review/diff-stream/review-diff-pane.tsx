@@ -21,9 +21,10 @@ export function ReviewDiffPane(props: {
   selectedFileContent: string
   onSelectFile: (path: string) => void
   options?: ReviewOptions
+  autoSelect?: boolean
   palette?: DiffPalette
 }) {
-  const { workspaceId, changes, selectedFilePath, selectedFileContent, onSelectFile, options, palette } = props
+  const { workspaceId, changes, selectedFilePath, selectedFileContent, onSelectFile, autoSelect = true, options, palette } = props
   const t = useT()
   const gitRepo = useChatStore((state) => state.gitRepo)
 
@@ -34,20 +35,20 @@ export function ReviewDiffPane(props: {
 
   // 非 git 禁止自动选文件：onSelectFile 每渲一次新引用，选不中就会 Maximum update depth。
   useEffect(() => {
-    if (gitRepo !== true) return
+    if (!autoSelect || gitRepo !== true) return
     if (selectedFilePath) return
     if (activePath) onSelectFile(activePath)
-  }, [activePath, selectedFilePath, onSelectFile, gitRepo])
+  }, [activePath, selectedFilePath, onSelectFile, gitRepo, autoSelect])
 
   if (gitRepo !== true) return <ReviewNotGitEmpty />
   if (changes.length === 0 && !activePath) {
     return (
       <div
         data-testid="review-diff-empty"
-        className="flex h-full flex-col items-center justify-center gap-2 bg-background-primary-default p-8 text-center text-text-tertiary"
+        className="flex h-full flex-col items-start gap-2 bg-background-primary-default px-4 py-5 text-text-secondary"
       >
-        <div className="flex size-10 items-center justify-center rounded-full bg-state-success-text/10 text-state-success-text">
-          <RiCheckLine className="size-5" />
+        <div className="flex size-6 items-center justify-center rounded-sm bg-background-secondary-default text-state-success-text">
+          <RiCheckLine className="size-3.5" />
         </div>
         <p className="text-body-medium font-medium text-text-secondary">{t("chat.treeClean")}</p>
       </div>
@@ -63,7 +64,7 @@ export function ReviewDiffPane(props: {
   }
 
   return (
-    <div className="relative h-full min-h-0">
+    <div data-review-diff-path={activePath} className="relative h-full min-h-0">
       <div className="absolute inset-0 flex flex-col overflow-hidden bg-background-primary-default">
         <ChangesFileDiff
           key={`${activePath}-${options?.hideWhitespace ? "w" : "s"}`}

@@ -48,5 +48,5 @@ export function RightPaneTabBody({
   if (tab.kind === "terminal") return <TerminalView workspaceId={workspaceId} />
   if (tab.kind === "browser") return <BrowserView url={tab.url} />
   if (tab.kind === "desktop") return <DesktopObservationView />
-  return <FilesView workspaceId={workspaceId} />
+  return <FilesView workspaceId={workspaceId} active={active} />
 }

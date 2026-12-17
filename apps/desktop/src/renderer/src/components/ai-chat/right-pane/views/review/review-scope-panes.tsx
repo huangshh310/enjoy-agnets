@@ -7,6 +7,7 @@ import { ReviewDiffStream } from "./diff-stream/review-diff-stream"
 import { ReviewFileTree } from "./file-tree/review-file-tree"
 import { ReviewJumpPalette } from "./header/review-jump-palette"
 import { ReviewCommitDock } from "./pr-hero/review-commit-dock"
+import { sameReviewPath } from "./same-review-path"
 import { ReviewSplit } from "./review-split"
 import { ReviewWiredHeader } from "./review-wired-header"
 import type { ReviewViewModel } from "./use-review-view-model"
@@ -74,15 +75,19 @@ export function ReviewChangesPane({ vm }: { vm: ReviewViewModel }) {
 }
 
 function ReviewChangesStream({ vm }: { vm: ReviewViewModel }) {
+  const selectedPath = vm.selectedFilePath
+  const selectionInScope = vm.scope !== "last-turn" ||
+    vm.scoped.some((file) => sameReviewPath(file.path, selectedPath ?? ""))
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <div className="min-h-0 flex-1 overflow-hidden">
         <ReviewDiffStream
           workspaceId={vm.workspaceId}
           changes={vm.scoped}
-          selectedFilePath={vm.selectedFilePath}
-          selectedFileContent={vm.selectedFileContent}
+          selectedFilePath={selectionInScope ? selectedPath : null}
+          selectedFileContent={selectionInScope ? vm.selectedFileContent : ""}
           onSelectFile={vm.onSelectFile}
+          autoSelect={vm.active !== false}
           options={vm.options}
           palette={vm.palette}
           allExpanded={vm.allExpanded}

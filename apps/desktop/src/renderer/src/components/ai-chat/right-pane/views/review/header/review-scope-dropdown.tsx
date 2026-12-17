@@ -3,11 +3,12 @@
  * 对齐 Codex 作用域，并加 Enjoy 写盘检查点。
  */
 
-import { RiArrowDownSLine, RiCheckLine } from "@remixicon/react"
+import { RiArrowDownSLine } from "@remixicon/react"
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu"
 import { useT } from "@renderer/i18n"
@@ -27,31 +28,23 @@ export function ReviewScopeDropdown(props: {
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="group inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-body-medium font-semibold text-text-primary hover:bg-background-secondary-hover cursor-pointer transition-colors"
+          className="group inline-flex shrink-0 items-center gap-1 h-7 rounded-sm px-1.5 text-caption-1-semibold text-text-primary outline-none hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring cursor-pointer transition-colors"
         >
           <span className="whitespace-nowrap">{t(currentScopeItem.label)}</span>
           <RiArrowDownSLine className="size-4 text-text-tertiary group-hover:text-text-primary transition-transform" />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-56 p-1">
-        {REVIEW_SCOPES.map((item) => {
-          const isSelected = item.id === scope
-          return (
-            <DropdownMenuItem
-              key={item.id}
-              onClick={() => onSelectScope(item.id)}
-              className="flex items-center justify-between py-1.5 px-2 text-caption-1-medium cursor-pointer"
-            >
+        <DropdownMenuRadioGroup value={scope} onValueChange={(value) => onSelectScope(value as ReviewScope)}>
+          {REVIEW_SCOPES.map((item) => (
+            <DropdownMenuRadioItem key={item.id} value={item.id} aria-label={t(item.label)} className="py-1.5 pr-2">
               <div className="flex flex-col">
-                <span className="font-medium text-text-primary">{t(item.label)}</span>
+                <span className="text-caption-1-medium text-text-primary">{t(item.label)}</span>
                 <span className="text-caption-2-regular text-text-secondary">{t(item.desc)}</span>
               </div>
-              {isSelected ? (
-                <RiCheckLine className="size-4 shrink-0 text-accent-500" />
-              ) : null}
-            </DropdownMenuItem>
-          )
-        })}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   )

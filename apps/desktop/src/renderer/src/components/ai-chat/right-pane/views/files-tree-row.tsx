@@ -34,6 +34,7 @@ export function FilesTreeRow(props: RowProps) {
       data-path={entry.path}
       data-kind={entry.kind}
       aria-grabbed={grabbing}
+      aria-current={selected ? true : undefined}
       title={droppable ? t("chat.dropToMove") : entry.name}
       onClick={onClick}
       {...dragHandlers(props)}
@@ -78,7 +79,7 @@ function dragHandlers({ entry, droppable, onDragStart, onDragEnd, onDrop }: RowP
 
 function rowClass(selected: boolean, droppable: boolean, grabbing: boolean) {
   return cx(
-    "flex w-full items-center gap-1 rounded-md py-1 pr-2 text-left",
+    "flex h-7 w-full items-center gap-1.5 rounded-sm pr-2 text-left",
     PANE_FOCUS,
     grabbing ? "opacity-60" : null,
     droppable

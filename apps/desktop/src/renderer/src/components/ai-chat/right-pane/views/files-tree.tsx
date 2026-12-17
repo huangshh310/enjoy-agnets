@@ -39,8 +39,9 @@ export function FilesTree({
           data-testid="files-tree-filter"
           value={tree.query}
           onChange={(event) => tree.setQuery(event.target.value)}
+          aria-label={t("chat.filterFiles")}
           placeholder={t("chat.filterFiles")}
-          className="h-8 min-w-[6.5rem] flex-1 rounded-2lg border border-border-button-default bg-background-secondary-default px-2 text-caption-1-medium text-text-primary outline-none placeholder:text-text-placeholder focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+          className="h-7 min-w-[6.5rem] flex-1 rounded-sm border border-border-button-default bg-background-secondary-default px-2 text-caption-1-medium text-text-primary outline-none placeholder:text-text-placeholder focus-visible:ring-2 focus-visible:ring-border-focus-ring"
         />
         <QuietIconButton
           className="ml-auto"

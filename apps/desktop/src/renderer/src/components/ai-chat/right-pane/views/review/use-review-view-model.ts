@@ -43,7 +43,7 @@ export function useReviewViewModel(props: ReviewViewProps) {
     () => reviewTurnPaths(turnPaths, sessionPaths),
     [turnPaths, sessionPaths]
   )
-  useFallbackEmptyLastTurn(scope, lastTurnPaths.length, sessionPaths ? 0 : props.changes.length, setScope)
+  useFallbackEmptyLastTurn(workspaceReview, scope, lastTurnPaths.length, sessionPaths ? 0 : props.changes.length, setScope)
   const scoped = useMemo(
     () => filterChangesByScope(props.changes, scope, lastTurnPaths, git.branchFiles),
     [props.changes, scope, lastTurnPaths, git.branchFiles]
@@ -85,16 +85,17 @@ function useLastTurnPaths(active: boolean): string[] {
 }
 
 function useFallbackEmptyLastTurn(
+  active: boolean,
   scope: string,
   lastTurnCount: number,
   changeCount: number,
   setScope: (scope: ReviewScope) => void
 ) {
   useEffect(() => {
-    if (scope === "last-turn" && lastTurnCount === 0 && changeCount > 0) {
+    if (active && scope === "last-turn" && lastTurnCount === 0 && changeCount > 0) {
       setScope("uncommitted")
     }
-  }, [scope, lastTurnCount, changeCount, setScope])
+  }, [active, scope, lastTurnCount, changeCount, setScope])
 }
 
 async function copyScopedPatch(

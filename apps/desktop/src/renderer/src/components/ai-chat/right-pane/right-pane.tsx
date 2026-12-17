@@ -96,7 +96,7 @@ export function RightPane({
       className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-3xl shadow-card"
     >
       {empty ? (
-        <div className="flex h-12 shrink-0 items-center gap-0.5 border-b border-separator-border bg-background-secondary-default px-3">
+        <div className="flex h-11 shrink-0 items-center gap-0.5 border-b border-separator-border bg-background-secondary-default px-3">
           <h2 id={pickerTitleId} className="min-w-0 flex-1 truncate pl-1 text-body-semibold text-text-primary">
             {t("chat.workbenchTitle")}
           </h2>

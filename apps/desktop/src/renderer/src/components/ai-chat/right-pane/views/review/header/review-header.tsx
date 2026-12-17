@@ -1,17 +1,10 @@
-/**
- * 审查栏顶层主控制标头组件：
- * 对齐 Codex Image #1 & #6 视觉规范。
- * 第一行：作用域下拉、全局差异徽标 (+1,988 -162)、操作工具条（更多、展开全部、跳转文件、布局模式、文件树显隐、提交或推送下拉）。
- * 第二行：分支对比行 (main → origin/main ▾)。
- */
-
+/** 审查栏：范围和真实增减在左，低干扰操作在右。 */
 import {
   RiArrowDownSLine,
   RiArrowRightLine,
   RiCheckDoubleLine,
   RiCollapseDiagonalLine,
   RiExpandDiagonalLine,
-  RiFolder6Line,
   RiGitBranchLine,
   RiGitCommitLine,
   RiSearchLine,
@@ -49,7 +42,7 @@ export function ReviewHeader(props: {
   onCopyUnifiedDiff?: () => void
   onPrimaryCommit?: () => void
   onPrimaryPush?: () => void
-  showCommitPush?: boolean
+  showChangeTools?: boolean
 }) {
   const {
     scope,
@@ -71,24 +64,24 @@ export function ReviewHeader(props: {
     onCopyUnifiedDiff,
     onPrimaryCommit,
     onPrimaryPush,
-    showCommitPush = true
+    showChangeTools = true
   } = props
   const t = useT()
 
   const branchLabel = currentBranch || t("chat.reviewDetached")
 
   return (
-    <header className="flex shrink-0 flex-col border-b border-separator-border bg-background-primary-default select-none">
+    <header data-testid="review-toolbar" className="@container flex shrink-0 flex-col border-b border-separator-border bg-background-primary-default select-none">
       {/* 第一行主工具条 */}
-      <div className="flex min-h-11 min-w-0 items-center justify-between gap-2 px-3">
+      <div className="flex min-h-9 min-w-0 items-center justify-between gap-1 px-2">
         {/* 左侧：作用域下拉 + 全局增减行统计徽标 */}
         <div className="flex min-w-0 shrink-0 items-center gap-2">
           <ReviewScopeDropdown scope={scope} onSelectScope={onSelectScope} />
 
-          <div className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-background-secondary-default px-2.5 py-1 font-mono text-caption-1-semibold tabular-nums">
+          {showChangeTools ? <div className="hidden items-center gap-1 font-mono text-caption-1-medium tabular-nums @[270px]:inline-flex">
             <span className="text-state-success-text">+{additions.toLocaleString()}</span>
             <span className="text-text-error-primary">-{deletions.toLocaleString()}</span>
-          </div>
+          </div> : null}
         </div>
 
         {/* 右侧：操作按钮群 */}
@@ -100,88 +93,79 @@ export function ReviewHeader(props: {
             onToggleOption={onToggleOption}
             onRefresh={onRefresh}
             isRefreshing={isRefreshing}
-            onCopyApplyCmd={onCopyApplyCmd}
-            onCopyUnifiedDiff={onCopyUnifiedDiff}
+            showFileTreeToggle={showChangeTools}
+            onCopyApplyCmd={showChangeTools ? onCopyApplyCmd : undefined}
+            onCopyUnifiedDiff={showChangeTools ? onCopyUnifiedDiff : undefined}
           />
-          <div className="hidden min-[1280px]:flex items-center gap-1">
+          {showChangeTools ? (
+            <>
             <button
-              type="button"
-              onClick={onOpenJumpPalette}
-              title={t("chat.reviewJumpToFile")}
-              className="cursor-pointer rounded-md p-1.5 hover:bg-background-secondary-hover hover:text-text-primary transition-colors"
+              type="button" onClick={onOpenJumpPalette}
+              title={t("chat.reviewJumpToFile")} aria-label={t("chat.reviewJumpToFile")}
+              className="h-7 shrink-0 cursor-pointer rounded-sm px-1.5 outline-none hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
             >
               <RiSearchLine className="size-4" />
             </button>
             <button
               type="button"
-              onClick={() => onToggleOption("fileTreeVisible")}
-              title={t("chat.reviewToggleFileTree")}
-              className={`cursor-pointer rounded-md p-1.5 transition-colors ${
-                options.fileTreeVisible
-                  ? "bg-accent-500/10 text-accent-500"
-                  : "hover:bg-background-secondary-hover hover:text-text-primary"
-              }`}
+              onClick={onToggleAllExpanded}
+              title={allExpanded ? t("chat.reviewCollapseAllDiffs") : t("chat.reviewExpandAllDiffs")}
+              className="h-7 shrink-0 cursor-pointer rounded-sm px-1.5 outline-none transition-colors hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
             >
-              <RiFolder6Line className="size-4" />
+              {allExpanded ? (
+                <RiCollapseDiagonalLine className="size-4" />
+              ) : (
+                <RiExpandDiagonalLine className="size-4" />
+              )}
             </button>
-          </div>
+            </>
+          ) : null}
 
-          <button
-            type="button"
-            onClick={onToggleAllExpanded}
-            title={allExpanded ? t("chat.reviewCollapseAllDiffs") : t("chat.reviewExpandAllDiffs")}
-            className="shrink-0 cursor-pointer rounded-md p-1.5 hover:bg-background-secondary-hover hover:text-text-primary transition-colors"
-          >
-            {allExpanded ? (
-              <RiCollapseDiagonalLine className="size-4" />
-            ) : (
-              <RiExpandDiagonalLine className="size-4" />
-            )}
-          </button>
-
-          {showCommitPush ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                className="ml-1 inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-button-primary px-3 py-1 text-caption-2-medium font-semibold text-cta-foreground shadow-xs hover:bg-button-primary/90 active:scale-98 cursor-pointer transition-all"
-              >
-                <RiGitCommitLine className="size-3.5 shrink-0" />
-                <span className="hidden whitespace-nowrap min-[1280px]:inline">{t("chat.reviewCommitOrPush")}</span>
-                <RiArrowDownSLine className="size-3.5 opacity-80" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-44 p-1">
-              <DropdownMenuItem
-                onClick={onPrimaryCommit}
-                className="flex items-center gap-2 py-1.5 px-2 text-caption-1-medium cursor-pointer"
-              >
-                <RiCheckDoubleLine className="size-4 text-accent-500" />
-                <span>{t("chat.reviewCommitChanges")}</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={onPrimaryPush}
-                className="flex items-center gap-2 py-1.5 px-2 text-caption-1-medium cursor-pointer"
-              >
-                <RiUploadCloudLine className="size-4 text-text-tertiary" />
-                <span>{t("chat.reviewCommitAndPush")}</span>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          {showChangeTools ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  aria-label={t("chat.reviewCommitOrPush")}
+                  className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-sm px-1.5 text-caption-1-medium text-text-primary outline-none transition-colors hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+                >
+                  <RiGitCommitLine className="size-3.5 shrink-0" />
+                  <span className="hidden whitespace-nowrap @[380px]:inline">{t("chat.reviewCommitOrPush")}</span>
+                  <RiArrowDownSLine className="size-3.5 opacity-80" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-44 p-1">
+                <DropdownMenuItem
+                  onClick={onPrimaryCommit}
+                  className="flex items-center gap-2 py-1.5 px-2 text-caption-1-medium cursor-pointer"
+                >
+                  <RiCheckDoubleLine className="size-4 text-accent-500" />
+                  <span>{t("chat.reviewCommitChanges")}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={onPrimaryPush}
+                  className="flex items-center gap-2 py-1.5 px-2 text-caption-1-medium cursor-pointer"
+                >
+                  <RiUploadCloudLine className="size-4 text-text-tertiary" />
+                  <span>{t("chat.reviewPushAction")}</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           ) : null}
         </div>
       </div>
 
-      {/* 第二行：分支对比行 (main → origin/main ▾) */}
-      <div className="flex h-7 items-center gap-1.5 px-3.5 font-mono text-caption-2-regular text-text-tertiary border-t border-separator-border/40 bg-background-secondary-default/30">
-        <RiGitBranchLine className="size-3 text-accent-500 shrink-0" />
-        <span className="font-medium text-text-secondary">
-          {baseBranch || t("chat.reviewNoUpstream")}
-        </span>
-        <RiArrowRightLine className="size-3 text-text-tertiary/70 shrink-0" />
-        <span className="font-medium text-accent-500">{branchLabel}</span>
-        <RiArrowDownSLine className="size-3 text-text-tertiary/60 shrink-0" />
-      </div>
+      {/* 仅在分支比较模式显示基线，不把静态元数据画成下拉。 */}
+      {scope === "branch" ? (
+        <div className="flex h-6 min-w-0 items-center gap-1.5 border-t border-separator-border px-3 font-mono text-caption-2-regular text-text-secondary">
+          <RiGitBranchLine className="size-3 shrink-0" />
+          <span className="truncate" title={baseBranch || t("chat.reviewNoUpstream")}>
+            {baseBranch || t("chat.reviewNoUpstream")}
+          </span>
+          <RiArrowRightLine className="size-3 text-text-tertiary/70 shrink-0" />
+          <span className="truncate font-medium text-text-primary" title={branchLabel}>{branchLabel}</span>
+        </div>
+      ) : null}
     </header>
   )
 }

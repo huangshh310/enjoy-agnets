@@ -112,7 +112,7 @@ export function RightPaneChrome({
     return () => observer.disconnect()
   }, [tabs, activeId])
   return (
-    <div className="flex h-12 shrink-0 items-center gap-1 border-b border-separator-border bg-background-secondary-default pl-2 pr-3">
+    <div className="flex h-11 shrink-0 items-center gap-1 border-b border-separator-border bg-background-secondary-default pl-2 pr-3">
       <div
         ref={rail}
         data-testid="right-pane-tab-strip"
