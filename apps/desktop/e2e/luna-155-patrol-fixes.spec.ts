@@ -111,7 +111,11 @@ test("③ 文件 Tab 目录树窄：「筛选文件…」占位完整可见，�
     await window.setViewportSize({ width: 1024, height: 670 })
     await openFilesTab(window)
     await window.locator('[data-testid="files-tree-root"]').getByText("e2e-stub.txt").first().click()
-    await window.waitForTimeout(600)
+    await expect(window.getByTestId("files-document-editor")).toBeVisible()
+    // 1024 窗口内的文件栏换成单列；先验证正文，再回目录检验过滤器布局。
+    await expect(window.getByTestId("files-tree-root")).toHaveCount(0)
+    await window.getByRole("button", { name: "展开目录树", exact: true }).click()
+    await expect(window.getByTestId("files-document-editor")).toHaveCount(0)
     const filter = window.locator('[data-testid="files-tree-filter"]')
     await expect(filter).toBeVisible()
     const fit = await filter.evaluate((el) => {
